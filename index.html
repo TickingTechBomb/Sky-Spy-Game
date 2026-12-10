@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sky Spy</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- A-Frame: the tool that builds the 3D world and VR -->
+  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+
+  <!-- Our game files. The order matters: settings first, game last. -->
+  <script src="js/config.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/plane-model.js"></script>
+  <script src="js/planes-sim.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/cards.js"></script>
+  <script src="js/game.js"></script>
+</head>
+<body>
+  <!--
+    The whole game lives inside <a-scene>.
+    cursor + raycaster let a mouse click catch planes on a computer.
+    fog makes faraway things fade softly into the sky.
+  -->
+  <a-scene
+    sky-spy-game
+    renderer="antialias: true; foveationLevel: 1"
+    fog="type: linear; color: #d3e8f6; near: 220; far: 950"
+    cursor="rayOrigin: mouse; fuse: false"
+    raycaster="objects: .catchable; far: 1500"
+    loading-screen="dotsColor: #ffffff; backgroundColor: #3f9be8">
+
+    <!-- ===== Light: soft sky light plus sunshine ===== -->
+    <a-entity light="type: hemisphere; color: #e3f2ff; groundColor: #6f9a3e; intensity: 1.4"></a-entity>
+    <a-entity light="type: directional; color: #fff4dc; intensity: 2" position="-0.6 1 0.5"></a-entity>
+
+    <!-- ===== Sky and ground ===== -->
+    <a-sky painted="pattern: sky" radius="1200" material="fog: false"></a-sky>
+    <a-plane painted="pattern: grass; repeat: 300 300" width="1800" height="1800"
+             rotation="-90 0 0" material="roughness: 1"></a-plane>
+
+    <!-- ===== Where the player stands, the path and the runway ===== -->
+    <a-plane painted="pattern: tiles; repeat: 4 4" width="10" height="10"
+             rotation="-90 0 0" position="0 0.02 0" material="roughness: 1"></a-plane>
+    <a-plane painted="pattern: tiles; repeat: 2 9" width="6" height="26"
+             rotation="-90 0 0" position="0 0.02 -18" material="roughness: 1"></a-plane>
+    <a-plane painted="pattern: runway; repeat: 9 1" width="280" height="30"
+             rotation="-90 0 0" position="0 0.03 -45" material="roughness: 1"></a-plane>
+
+    <!-- ===== Airfield walls (a big square around everything) ===== -->
+    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 -160"></a-box>
+    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 160"></a-box>
+    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="-160 7 0"></a-box>
+    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="160 7 0"></a-box>
+
+    <!-- ===== Hangar with a big door ===== -->
+    <a-entity id="hangar" position="-70 0 -105">
+      <a-box painted="pattern: concrete; repeat: 5 4" width="40" height="28" depth="30" position="0 14 0"></a-box>
+      <a-box color="#59626a" width="24" height="18" depth="1" position="0 9 15.2"></a-box>
+      <a-box painted="pattern: hazard; repeat: 6 1" width="24" height="1.6" depth="1.2" position="0 18.8 15.3"></a-box>
+    </a-entity>
+
+    <!-- ===== Control tower ===== -->
+    <a-entity id="tower" position="60 0 -95">
+      <a-box painted="pattern: concrete; repeat: 2 1" width="16" height="6" depth="12" position="0 3 0"></a-box>
+      <a-cylinder painted="pattern: concrete; repeat: 3 4" radius="3" height="30" position="0 15 0" segments-radial="12"></a-cylinder>
+      <a-cylinder color="#f2f4f5" radius="6.6" height="1.6" position="0 29.2 0" segments-radial="8"></a-cylinder>
+      <a-cylinder color="#24394a" metalness="0.4" roughness="0.2" radius="6" height="5" position="0 32.5 0" segments-radial="8"></a-cylinder>
+      <a-cylinder color="#f2f4f5" radius="7" height="1" position="0 35.5 0" segments-radial="8"></a-cylinder>
+      <a-cylinder color="#e04848" radius="0.2" height="6" position="0 39 0"></a-cylinder>
+    </a-entity>
+
+    <!-- ===== Trees. Copy a line to add a tree! ===== -->
+    <a-entity tree position="-16 0 -12"></a-entity>
+    <a-entity tree="height: 11" position="15 0 -9"></a-entity>
+    <a-entity tree position="26 0 -20"></a-entity>
+    <a-entity tree="height: 7" position="-30 0 -6"></a-entity>
+    <a-entity tree position="-14 0 14"></a-entity>
+    <a-entity tree="height: 12" position="18 0 18"></a-entity>
+    <a-entity tree position="30 0 -80"></a-entity>
+    <a-entity tree="height: 10" position="-25 0 -85"></a-entity>
+    <a-entity tree position="105 0 -70"></a-entity>
+    <a-entity tree="height: 12" position="-115 0 -60"></a-entity>
+    <a-entity tree position="90 0 35"></a-entity>
+    <a-entity tree position="-80 0 45"></a-entity>
+
+    <!-- ===== City towers outside the walls ===== -->
+    <a-entity city></a-entity>
+
+    <!-- ===== Score board next to the player ===== -->
+    <a-entity id="scoreboard" position="-2.2 0 -4" rotation="0 28 0">
+      <a-box position="-0.95 0.75 0" width="0.12" height="1.5" depth="0.12" color="#d9c9a3"></a-box>
+      <a-box position="0.95 0.75 0" width="0.12" height="1.5" depth="0.12" color="#d9c9a3"></a-box>
+      <a-box position="0 1.65 0" width="2.2" height="1.2" depth="0.1" color="#efe3c4"></a-box>
+      <a-box position="0 2.33 0.05" width="2.5" height="0.12" depth="0.6" rotation="15 0 0" color="#34b6e4"></a-box>
+      <a-text value="SKY SPY" position="0 2.05 0.06" align="center" color="#1c64cf" width="4"></a-text>
+      <a-text id="score-text" value="" position="0 1.7 0.06" align="center" color="#17212b" width="2.6"></a-text>
+      <a-text value="Point at a plane and pull the trigger to catch it!" position="0 1.27 0.06"
+              align="center" color="#4a5866" width="1.8" wrap-count="34"></a-text>
+    </a-entity>
+
+    <!-- ===== Planes fly inside here ===== -->
+    <a-entity id="planes"></a-entity>
+
+    <!-- ===== The card that pops up after a catch ===== -->
+    <a-plane id="card-display" visible="false" width="0.45" height="0.633"
+             material="shader: flat; transparent: true"
+             animation__pop="property: scale; from: 0.2 0.2 0.2; to: 1 1 1; dur: 350; easing: easeOutBack; startEvents: pop"></a-plane>
+
+    <!-- ===== The player. They stand still, so nobody gets motion sick. ===== -->
+    <a-entity id="player">
+      <a-entity id="head" camera look-controls position="0 1.6 0"></a-entity>
+      <a-entity id="left-hand" laser-controls="hand: left"
+                raycaster="objects: .catchable; far: 1500; lineColor: #ffd84d; lineOpacity: 0.8"></a-entity>
+      <a-entity id="right-hand" laser-controls="hand: right"
+                raycaster="objects: .catchable; far: 1500; lineColor: #ffd84d; lineOpacity: 0.8"></a-entity>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
