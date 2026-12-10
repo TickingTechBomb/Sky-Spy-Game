@@ -11,6 +11,7 @@
   <!-- Our game files. The order matters: settings first, game last. -->
   <script src="js/config.js"></script>
   <script src="js/world.js"></script>
+  <script src="js/billboard.js"></script>
   <script src="js/plane-model.js"></script>
   <script src="js/planes-sim.js"></script>
   <script src="js/effects.js"></script>
@@ -54,6 +55,17 @@
     <a-box painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="-160 7 0"></a-box>
     <a-box painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="160 7 0"></a-box>
 
+    <!-- ===== Giant billboard on the far wall, straight ahead ===== -->
+    <a-entity id="billboard" position="10 0 -157">
+      <!-- The dark backing sits 1 meter behind the picture. Closer than that,
+           the two flicker when seen from far away. -->
+      <a-box color="#7d858c" width="1.2" height="12" depth="0.6" position="-18 6 -1.4"></a-box>
+      <a-box color="#7d858c" width="1.2" height="12" depth="0.6" position="18 6 -1.4"></a-box>
+      <a-box color="#2b2f33" width="62" height="32" depth="0.4" position="0 26 -1.2"></a-box>
+      <a-plane painted="pattern: billboard" width="60" height="30" position="0 26 0"
+               material="shader: flat"></a-plane>
+    </a-entity>
+
     <!-- ===== Hangar with a big door ===== -->
     <a-entity id="hangar" position="-70 0 -105">
       <a-box painted="pattern: concrete; repeat: 5 4" width="40" height="28" depth="30" position="0 14 0"></a-box>
@@ -94,7 +106,7 @@
       <a-box position="0.95 0.75 0" width="0.12" height="1.5" depth="0.12" color="#d9c9a3"></a-box>
       <a-box position="0 1.65 0" width="2.2" height="1.2" depth="0.1" color="#efe3c4"></a-box>
       <a-box position="0 2.33 0.05" width="2.5" height="0.12" depth="0.6" rotation="15 0 0" color="#34b6e4"></a-box>
-      <a-text value="SKY SPY" position="0 2.05 0.06" align="center" color="#1c64cf" width="4"></a-text>
+      <a-text value="Wesley's Sky Spy" position="0 2.05 0.06" align="center" color="#1c64cf" width="3.6"></a-text>
       <a-text id="score-text" value="" position="0 1.7 0.06" align="center" color="#17212b" width="2.6"></a-text>
       <a-text value="Point at a plane and pull the trigger to catch it!" position="0 1.27 0.06"
               align="center" color="#4a5866" width="1.8" wrap-count="34"></a-text>

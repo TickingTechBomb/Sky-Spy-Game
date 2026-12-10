@@ -81,7 +81,7 @@ Milestone 4: Flightradar24
 
 Rules for all milestones
 - No accounts, chat, friend sharing, analytics or ads
-- The repository is public. No names, photos or personal details.
+- The repository is public. No last names, photos or personal details. First names only where the family approves them.
 - No copied airline logos or Flightradar24 photos. Use our own shapes or drawings.
 - Keep the frame rate smooth on the headset (target 72 frames per second or better)
 

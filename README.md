@@ -49,11 +49,12 @@ Open `js/config.js`. It has plane speed, how many planes fly, plane sizes, color
 | `js/plane-model.js` | Builds each plane out of simple shapes |
 | `js/world.js` | Paints the sky, grass and concrete, and builds trees and the city |
 | `js/effects.js` | Catch sound, controller buzz and sparkle |
+| `js/billboard.js` | Draws the big corndog billboard on the far wall |
 | `docs/SPEC.md` | The build plan, milestone by milestone |
 
 ## Rules we follow
 
 - No accounts, chat, analytics or ads.
-- No names, photos or personal details in this repository.
+- No last names, photos, addresses or other personal details in this repository. First names appear only where the family chose to show them.
 - No copied airline logos or photos. We draw everything ourselves.
 - Airlines and tail numbers in the pretend planes are made up.
