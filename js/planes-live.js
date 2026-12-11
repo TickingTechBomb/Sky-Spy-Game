@@ -107,13 +107,20 @@ const LivePlaneSource = (function () {
       airline: flightName(raw),
       picture: { shape: type.shape, color: colors.color, bodyColor: colors.bodyColor },
       stars: type.stars,
-      points: CONFIG.rarity[type.stars].points,
       position: sky.position,
       velocity: sky.velocity,
       facing: sky.facing,   // which way the nose points
       displayScale: sky.shrink * CONFIG.liveSizeBoost,
       source: "live",
       trueDistance: sky.trueDistance,   // meters away in real life
+      // Real details for the info panel.
+      live: {
+        hex: raw.hex,
+        callsign: raw.callsign,
+        typeCode: raw.type,
+        altitudeFt: raw.altitudeFt,
+        speedKnots: raw.speedKnots,
+      },
       caughtAt: null,
       timesCaught: 0,
     };

@@ -1,11 +1,12 @@
 // ============================================================
-// BINOCULARS: hold both controllers up to your eyes like binoculars.
+// BINOCULARS: press Y on the left controller to bring them up or put them away.
 // A second "telephoto" camera draws a zoomed-in view into the lenses.
 // The rest of the world stays normal around the lenses, which helps
-// stop motion sickness.
+// stop motion sickness. Push the right thumbstick to zoom, and pull a
+// trigger to see the info for the plane in the middle.
 //
 // On a computer: right-click (or press B) to open or close,
-// drag to aim, scroll to zoom and click to take a photo.
+// drag to aim, scroll to zoom and click to pick the plane in the middle.
 // ============================================================
 
 const LENS_DISTANCE = 0.4;      // meters in front of your eyes
@@ -16,27 +17,22 @@ const LENS_SHAPE = LENS_WIDTH / LENS_HEIGHT;
 const LENS_BASE_FOV = THREE.MathUtils.radToDeg(2 * Math.atan(LENS_HEIGHT / 2 / LENS_DISTANCE));
 const OVERLAY_WIDTH = 1024;     // pixels in the frame drawing over the lens
 const OVERLAY_HEIGHT = 640;
-const READY_COLOR = "#3cff6b";  // green: take the photo now!
+const READY_COLOR = AIMED_COLOR; // green: a plane is in the middle
 const WAITING_COLOR = "#ffffff";
-const MESSAGE_MS = 1800;       // how long a note like "Great shot!" stays up
-const FLASH_MS = 120;          // how long the camera flash lasts
+const STICK_DEAD_ZONE = 0.15;   // ignore tiny thumbstick wiggles smaller than this
+const WHEEL_ZOOM_SPEED = 0.0015; // how much one bit of mouse-wheel scroll zooms
+const CENTER_PICK_SHARE = 0.25; // a plane counts as "in the middle" within this share of the lens height
 
 AFRAME.registerComponent("binoculars", {
   init() {
     this.isOpen = false;
-    this.openedByMouse = false;
     this.zoom = CONFIG.minZoom;
     this.stickY = 0;
-    this.framing = null;      // the game tells us how well a plane is framed
-    this.message = null;      // a short note like "Great shot!"
+    this.centerPlane = null;   // the plane in the middle of the lens, if any
     this.overlayKey = "";
     this.justOpened = false;   // true for one frame after opening
-    this.flashUntil = 0;       // the camera flash shows until this time
     this.mouseDownAt = null;   // where the mouse button went down
-    this.headPosition = new THREE.Vector3();
-    this.headForward = new THREE.Vector3();
-    this.handPosition = new THREE.Vector3();
-    this.handForward = new THREE.Vector3();
+    this.lensForward = new THREE.Vector3();
     this.headTurn = new THREE.Quaternion();
     this.makeTelephotoCamera();
     this.makeLens();
@@ -61,8 +57,8 @@ AFRAME.registerComponent("binoculars", {
     this.overlayTexture = new THREE.CanvasTexture(this.overlayCanvas);
     this.overlayTexture.colorSpace = THREE.SRGBColorSpace;
     const shape = new THREE.PlaneGeometry(LENS_WIDTH, LENS_HEIGHT);
-    const view = new THREE.Mesh(shape, makeOnTopMaterial(this.renderTarget.texture));
-    const overlay = new THREE.Mesh(shape, makeOnTopMaterial(this.overlayTexture));
+    const view = new THREE.Mesh(shape, onTopMaterial({ map: this.renderTarget.texture }));
+    const overlay = new THREE.Mesh(shape, onTopMaterial({ map: this.overlayTexture }));
     view.renderOrder = 1000;      // draw after everything else...
     overlay.renderOrder = 1001;   // ...and the frame after the view
     this.lensRoot = new THREE.Group();
@@ -73,14 +69,15 @@ AFRAME.registerComponent("binoculars", {
   },
 
   listenToControllers() {
-    this.hands = [document.querySelector("#left-hand"), document.querySelector("#right-hand")];
-    this.rightHand = this.hands[1];
-    this.rightHand.addEventListener("thumbstickmoved", (event) => {
-      this.stickY = Math.abs(event.detail.y) < 0.15 ? 0 : event.detail.y;   // ignore tiny wiggles
+    const leftHand = document.querySelector("#left-hand");
+    const rightHand = document.querySelector("#right-hand");
+    leftHand.addEventListener("ybuttondown", () => this.setOpen(!this.isOpen));
+    rightHand.addEventListener("thumbstickmoved", (event) => {
+      this.stickY = Math.abs(event.detail.y) < STICK_DEAD_ZONE ? 0 : event.detail.y;
     });
-    for (const hand of this.hands) {
+    for (const hand of [leftHand, rightHand]) {
       hand.addEventListener("triggerdown", () => {
-        if (this.isOpen) this.snap(hand);
+        if (this.isOpen) this.pickCenterPlane(hand);
       });
     }
   },
@@ -93,17 +90,18 @@ AFRAME.registerComponent("binoculars", {
     });
     window.addEventListener("keydown", (event) => {
       if (event.key === "b" || event.key === "B") this.toggleMouseBinoculars();
+      if (event.key === "Escape" && this.isOpen) this.toggleMouseBinoculars();
     });
     window.addEventListener("wheel", (event) => {
       if (!this.isOpen) return;
       event.preventDefault();
-      this.setZoom(this.zoom * Math.exp(-event.deltaY * 0.0015));
+      this.setZoom(this.zoom * Math.exp(-event.deltaY * WHEEL_ZOOM_SPEED));
     }, { passive: false });
     window.addEventListener("mousedown", (event) => {
       if (event.button === 0) this.mouseDownAt = { x: event.clientX, y: event.clientY };
     });
     window.addEventListener("mousemove", (event) => this.dragToAim(event));
-    window.addEventListener("mouseup", (event) => this.clickToSnap(event));
+    window.addEventListener("mouseup", (event) => this.clickToPick(event));
   },
 
   // ---------- Every frame ----------
@@ -111,12 +109,11 @@ AFRAME.registerComponent("binoculars", {
   tick(time, timeDelta) {
     const seconds = Math.min(timeDelta / 1000, 0.1);
     this.attachLensToHead();
-    const shouldBeOpen = this.openedByMouse || this.handsAreUp();
-    if (shouldBeOpen !== this.isOpen) this.setOpen(shouldBeOpen);
     if (!this.isOpen) return;
     this.setZoom(this.zoom * Math.exp(-this.stickY * CONFIG.zoomSpeed * seconds));
     this.aimTelephoto(seconds);
     this.renderTelephoto();
+    this.findCenterPlane();
     this.drawOverlay();
   },
 
@@ -134,36 +131,15 @@ AFRAME.registerComponent("binoculars", {
     this.lensRoot.visible = open;
     this.zoom = CONFIG.minZoom;   // start wide, so the plane is easy to find
     this.justOpened = true;
-    this.message = null;
+    this.centerPlane = null;
     this.overlayKey = "";
+    // On a computer, we turn the view ourselves while open, more slowly when zoomed in.
+    this.el.setAttribute("look-controls", "mouseEnabled", !open);
     this.el.sceneEl.emit(open ? "binoculars-opened" : "binoculars-closed");
   },
 
   setZoom(zoom) {
     this.zoom = Math.min(CONFIG.maxZoom, Math.max(CONFIG.minZoom, zoom));
-  },
-
-  // ---------- Hands up like binoculars? ----------
-
-  handsAreUp() {
-    if (!this.el.sceneEl.is("vr-mode")) return false;
-    const headCamera = this.el.getObject3D("camera");
-    headCamera.getWorldPosition(this.headPosition);
-    headCamera.getWorldDirection(this.headForward);
-    // Once open, let the hands drift a little farther before closing.
-    const reach = this.isOpen ? CONFIG.binocularReach * 1.25 : CONFIG.binocularReach;
-    return this.hands.every((hand) => this.handIsAtEye(hand, reach));
-  },
-
-  handIsAtEye(hand, reach) {
-    const controls = hand.components["tracked-controls"];
-    if (!controls || !controls.controller) return false;   // controller not awake
-    hand.object3D.getWorldPosition(this.handPosition);
-    const headToHand = this.handPosition.sub(this.headPosition);
-    if (headToHand.length() > reach) return false;            // too far from your face
-    if (headToHand.dot(this.headForward) < -0.03) return false; // beside or behind your head
-    hand.object3D.getWorldDirection(this.handForward).negate();
-    return this.handForward.dot(this.headForward) > CONFIG.binocularAim;   // pointing forward
   },
 
   // ---------- Aiming and drawing the zoomed view ----------
@@ -198,32 +174,34 @@ AFRAME.registerComponent("binoculars", {
     this.lensRoot.visible = true;
   },
 
-  // ---------- Messages from the game ----------
+  // ---------- Picking the plane in the middle ----------
 
-  setFraming(framing) {
-    this.framing = framing;
+  findCenterPlane() {
+    this.telephoto.getWorldDirection(this.lensForward);
+    const reachDegrees = this.telephoto.fov * CENTER_PICK_SHARE;
+    this.centerPlane = findAimedPlane(this.telephoto.position, this.lensForward, reachDegrees);
   },
 
-  showMessage(text, color, flash) {
-    this.message = { text, color, until: performance.now() + MESSAGE_MS };
-    this.flashUntil = flash ? performance.now() + FLASH_MS : 0;
-  },
-
-  snap(handEl) {
-    this.el.sceneEl.emit("binocular-snap", { handEl: handEl });
+  // Put the binoculars down and show the info for the plane in the middle.
+  pickCenterPlane(handEl) {
+    if (!this.centerPlane) {
+      Effects.vibrate(handEl, 0.1, 30);   // nothing there
+      return;
+    }
+    this.el.sceneEl.emit("plane-picked", { planeEl: this.centerPlane, handEl: handEl });
+    // Close a moment later, so the same click or trigger pull does not
+    // also reach the pointer and count as a click on empty sky.
+    setTimeout(() => this.setOpen(false), 0);
   },
 
   // Only redraw the frame picture when something on it changed.
   drawOverlay() {
-    const now = performance.now();
-    const verdict = judgeFraming(this.framing);
-    const message = this.message && now < this.message.until ? this.message : null;
-    const flash = now < this.flashUntil;
-    const key = [this.zoom.toFixed(1), verdict.text, verdict.ready, message && message.text, flash].join("|");
+    const label = this.centerPlane ? this.centerPlane.planeData.model : "Find a ring";
+    const key = [this.zoom.toFixed(1), label].join("|");
     if (key === this.overlayKey) return;
     this.overlayKey = key;
     paintBinocularOverlay(this.overlayCanvas.getContext("2d"), {
-      zoom: this.zoom, verdict: verdict, message: message, flash: flash,
+      zoom: this.zoom, label: label, ready: Boolean(this.centerPlane),
     });
     this.overlayTexture.needsUpdate = true;
   },
@@ -231,14 +209,12 @@ AFRAME.registerComponent("binoculars", {
   // ---------- Computer controls ----------
 
   toggleMouseBinoculars() {
-    if (this.el.sceneEl.is("vr-mode")) return;   // in VR, use your hands
-    this.openedByMouse = !this.openedByMouse;
-    // While open, we turn the view ourselves, more slowly when zoomed in.
-    this.el.setAttribute("look-controls", "mouseEnabled", !this.openedByMouse);
+    if (this.el.sceneEl.is("vr-mode")) return;   // in VR, use the Y button
+    this.setOpen(!this.isOpen);
   },
 
   dragToAim(event) {
-    if (!this.openedByMouse || !(event.buttons & 1)) return;
+    if (!this.isOpen || this.el.sceneEl.is("vr-mode") || !(event.buttons & 1)) return;
     const look = this.el.components["look-controls"];
     const turn = CONFIG.mouseAimSpeed / this.zoom;
     look.yawObject.rotation.y -= event.movementX * turn;
@@ -246,34 +222,25 @@ AFRAME.registerComponent("binoculars", {
     look.pitchObject.rotation.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch));
   },
 
-  // A click (not a drag) takes a photo.
-  clickToSnap(event) {
-    if (event.button !== 0 || !this.openedByMouse || !this.mouseDownAt) return;
-    const moved = Math.hypot(event.clientX - this.mouseDownAt.x, event.clientY - this.mouseDownAt.y);
-    if (moved < 6) this.snap(null);
+  // A click (not a drag) picks the plane in the middle.
+  clickToPick(event) {
+    if (this.isOpen && wasAClick(this.mouseDownAt, event)) this.pickCenterPlane(null);
   },
 });
-
-// A see-through material that always draws on top, so trees never poke through the lens.
-function makeOnTopMaterial(texture) {
-  return new THREE.MeshBasicMaterial({
-    map: texture, transparent: true, depthTest: false, depthWrite: false, fog: false,
-  });
-}
 
 // ---------- Drawing the binocular frame ----------
 
 function paintBinocularOverlay(ctx, state) {
   const w = OVERLAY_WIDTH, h = OVERLAY_HEIGHT;
-  const color = state.verdict.ready ? READY_COLOR : WAITING_COLOR;
+  const color = state.ready ? READY_COLOR : WAITING_COLOR;
   ctx.clearRect(0, 0, w, h);
-  paintLensMask(ctx, w, h, state.flash);
-  paintFramingBox(ctx, w, h, color);
+  paintLensMask(ctx, w, h);
+  paintCrosshair(ctx, w, h, color);
   paintLensText(ctx, w, h, state, color);
 }
 
 // Dark everywhere except two round lenses.
-function paintLensMask(ctx, w, h, flash) {
+function paintLensMask(ctx, w, h) {
   ctx.fillStyle = "rgba(0, 0, 0, 0.92)";
   ctx.fillRect(0, 0, w, h);
   ctx.globalCompositeOperation = "destination-out";   // cut clear holes
@@ -284,44 +251,25 @@ function paintLensMask(ctx, w, h, flash) {
     ctx.fill();
   }
   ctx.globalCompositeOperation = "source-over";
-  if (flash) {                                        // camera flash
-    ctx.fillStyle = "rgba(255, 255, 255, 0.6)";
-    ctx.fillRect(0, 0, w, h);
-  }
 }
 
-// Four corner brackets and a small cross in the middle.
-function paintFramingBox(ctx, w, h, color) {
-  const boxWidth = w * CONFIG.frameSize, boxHeight = h * CONFIG.frameSize;
-  const left = (w - boxWidth) / 2, top = (h - boxHeight) / 2;
-  const arm = boxHeight * 0.22;
+// A circle and a small cross in the middle. Put a plane in the circle.
+function paintCrosshair(ctx, w, h, color) {
   ctx.strokeStyle = color;
-  ctx.lineWidth = 8;
+  ctx.lineWidth = 6;
   ctx.beginPath();
-  for (const [x, y, dx, dy] of [[left, top, 1, 1], [left + boxWidth, top, -1, 1],
-    [left, top + boxHeight, 1, -1], [left + boxWidth, top + boxHeight, -1, -1]]) {
-    ctx.moveTo(x + dx * arm, y);
-    ctx.lineTo(x, y);
-    ctx.lineTo(x, y + dy * arm);
-  }
+  ctx.arc(w / 2, h / 2, h * CENTER_PICK_SHARE, 0, Math.PI * 2);
   ctx.moveTo(w / 2 - 14, h / 2); ctx.lineTo(w / 2 + 14, h / 2);
   ctx.moveTo(w / 2, h / 2 - 14); ctx.lineTo(w / 2, h / 2 + 14);
   ctx.stroke();
 }
 
-function paintLensText(ctx, w, h, state, verdictColor) {
+function paintLensText(ctx, w, h, state, color) {
   ctx.textAlign = "center";
   ctx.font = "bold 34px system-ui, sans-serif";
-  ctx.fillStyle = verdictColor;
-  ctx.fillText(state.verdict.text, w / 2, h - 110);
+  ctx.fillStyle = color;
+  ctx.fillText(state.label, w / 2, h - 110);
   ctx.fillStyle = WAITING_COLOR;
   ctx.font = "bold 30px system-ui, sans-serif";
   ctx.fillText(state.zoom.toFixed(1) + "x", w / 2, h - 66);
-  if (state.message) {
-    ctx.font = "bold 40px system-ui, sans-serif";
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-    ctx.fillRect(w * 0.18, 70, w * 0.64, 62);
-    ctx.fillStyle = state.message.color;
-    ctx.fillText(state.message.text, w / 2, 116);
-  }
 }

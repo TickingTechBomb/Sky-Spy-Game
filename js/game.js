@@ -1,5 +1,7 @@
 // ============================================================
-// THE GAME: puts planes in the sky, moves them, and scores photos.
+// THE SKY: puts planes in the sky and moves them.
+// Each plane wears a ring so you can find it from far away.
+// The ring turns green when you point at the plane.
 // ============================================================
 
 // Which plane source to use: real planes if we know where you are
@@ -9,19 +11,19 @@ function choosePlaneSource() {
   return SimPlaneSource;
 }
 
-// Real planes can be tiny, so each one gets a yellow ring you can see from far away.
 // The rings live on their own layer, which the binocular camera does not film.
 const MARKER_LAYER = 5;
-const MARKER_SIZE = 0.045;   // ring size compared to its distance (about 2.5 degrees across)
-const MARKER_COLOR = "#ffd84d";
-let markerTexture = null;   // drawn once, then shared by every ring
+const MARKER_SIZE = 0.045;          // ring size compared to its distance (about 2.5 degrees across)
+const MARKER_COLOR = "#ffb020";     // orange: a plane you can point at
+// Green (AIMED_COLOR, in pointer.js) means you are pointing at this plane.
+let markerTexture = null;           // drawn once, then shared by every ring
 
-// Draw a yellow ring on a small canvas.
+// Draw a white ring on a small canvas. Each ring tints it orange or green.
 function drawMarkerTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext("2d");
-  ctx.strokeStyle = MARKER_COLOR;
+  ctx.strokeStyle = "#ffffff";
   ctx.lineWidth = 6;
   ctx.beginPath();
   ctx.arc(32, 32, 26, 0, Math.PI * 2);
@@ -32,8 +34,9 @@ function drawMarkerTexture() {
 function makeMarker() {
   if (!markerTexture) markerTexture = drawMarkerTexture();
   const marker = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: markerTexture, transparent: true, depthTest: false, fog: false,
+    map: markerTexture, color: MARKER_COLOR, transparent: true, depthTest: false, fog: false,
   }));
+  marker.renderOrder = 900;   // draw rings on top of the sky
   marker.layers.set(MARKER_LAYER);
   return marker;
 }
@@ -41,16 +44,17 @@ function makeMarker() {
 // ---------- flying-plane: one plane moving across the sky ----------
 AFRAME.registerComponent("flying-plane", {
   init() {
-    const plane = this.el.planeData;
     this.velocity = new THREE.Vector3();
     this.facing = new THREE.Vector3();
-    buildPlaneModel(this.el, plane);
-    if (plane.source === "live") {
-      this.marker = makeMarker();
-      this.el.object3D.add(this.marker);
-      this.el.sceneEl.camera.layers.enable(MARKER_LAYER);   // the player's eyes see rings
-    }
-    this.updateFromSource(plane);
+    buildPlaneModel(this.el, this.el.planeData);
+    this.marker = makeMarker();
+    this.el.object3D.add(this.marker);
+    this.el.sceneEl.camera.layers.enable(MARKER_LAYER);   // the player's eyes see rings
+    this.updateFromSource(this.el.planeData);
+  },
+
+  remove() {
+    this.marker.material.dispose();
   },
 
   // The plane source sent a fresh position and speed.
@@ -62,11 +66,18 @@ AFRAME.registerComponent("flying-plane", {
     this.facing.copy(plane.facing || plane.velocity);
     const scale = plane.displayScale || 1;
     this.el.object3D.scale.setScalar(scale);
-    if (this.marker) {
-      const ringSize = this.el.object3D.position.length() * MARKER_SIZE;
-      this.marker.scale.setScalar(ringSize / scale);   // same size on screen, near or far
-    }
+    this.marker.scale.setScalar(this.ringSize() / scale);   // same size on screen, near or far
     this.needsAiming = true;
+  },
+
+  // How wide the ring is, in meters, at the plane's distance.
+  ringSize() {
+    return this.el.object3D.position.length() * MARKER_SIZE;
+  },
+
+  // Green when someone points at this plane, orange otherwise.
+  setAimed(aimed) {
+    this.marker.material.color.set(aimed ? AIMED_COLOR : MARKER_COLOR);
   },
 
   // Runs every frame: move forward a little bit.
@@ -82,27 +93,14 @@ AFRAME.registerComponent("flying-plane", {
   },
 });
 
-// Colors for the notes shown in the binoculars.
-const GOOD_NEWS_COLOR = READY_COLOR;   // the same green as a ready frame
-const BAD_NEWS_COLOR = "#ffb347";
-const PERFECT_FRAMING = 0.995;         // 99.5% or more inside the box counts as perfect
-
-// ---------- sky-spy-game: the main game, attached to the scene ----------
+// ---------- sky-spy-game: keeps the planes in step with the plane source ----------
 AFRAME.registerComponent("sky-spy-game", {
   init() {
     this.planeSource = choosePlaneSource();
     this.planeEls = {};          // planes in the sky, found by id
-    this.framing = null;         // the best-framed plane in the binoculars right now
-    this.pendingCard = null;     // a new card waiting for the binoculars to come down
-    this.score = 0;
-    this.photos = 0;
-    this.coins = 0;
     this.planeLayer = document.querySelector("#planes");
-    this.el.addEventListener("binocular-snap", (event) => this.takePicture(event.detail.handEl));
-    this.el.addEventListener("binoculars-closed", () => this.showPendingCard());
     window.addEventListener("pointerdown", () => Effects.unlockSound());
     this.el.addEventListener("enter-vr", () => Effects.unlockSound());
-    this.showScore();
     this.el.addEventListener("north-changed", () => this.syncWithSource());
     this.syncWithSource();
     this.syncTimer = setInterval(() => this.syncWithSource(), CONFIG.syncSeconds * 1000);
@@ -111,24 +109,6 @@ AFRAME.registerComponent("sky-spy-game", {
   remove() {
     clearInterval(this.syncTimer);
   },
-
-  getBinoculars() {
-    return document.querySelector("#head").components.binoculars;
-  },
-
-  // Every frame while the binoculars are up: find the best-framed plane.
-  tick() {
-    const binoculars = this.getBinoculars();
-    if (!binoculars || !binoculars.isOpen) {
-      this.framing = null;
-      return;
-    }
-    this.framing = findBestFraming(Object.values(this.planeEls), binoculars.telephoto);
-    if (this.framing) this.framing.blocked = isViewBlocked(this.framing.planeEl, binoculars.telephoto);
-    binoculars.setFraming(this.framing);
-  },
-
-  // ---------- Planes from the plane source ----------
 
   // Ask the plane source what is flying, then add, update or remove planes.
   async syncWithSource() {
@@ -175,66 +155,12 @@ AFRAME.registerComponent("sky-spy-game", {
   },
 
   removePlane(id) {
+    this.el.emit("plane-gone", { planeEl: this.planeEls[id] });
     this.planeEls[id].remove();
     delete this.planeEls[id];
   },
 
-  // ---------- Taking photos ----------
-
-  takePicture(handEl) {
-    const binoculars = this.getBinoculars();
-    Effects.unlockSound();
-    Effects.playShutter();
-    const verdict = judgeFraming(this.framing);
-    if (!verdict.ready) {
-      binoculars.showMessage(verdict.text, BAD_NEWS_COLOR, false);
-      Effects.playMiss();
-      return;
-    }
-    const planeEl = this.framing.planeEl;
-    if (planeEl.dataset.photographed) {
-      binoculars.showMessage("You already got this one!", BAD_NEWS_COLOR, false);
-      return;
-    }
-    planeEl.dataset.photographed = "yes";   // one photo per plane flying by
-    const photo = takePhoto(this.el.renderer, binoculars.renderTarget);
-    this.rewardPhoto(planeEl, this.framing.inside, photo, handEl || binoculars.rightHand);
-  },
-
-  // Points depend on rarity and framing. A perfect frame also wins a coin.
-  rewardPhoto(planeEl, inside, photo, handEl) {
-    const plane = planeEl.planeData;
-    const perfect = inside >= PERFECT_FRAMING;
-    const capture = {
-      framing: Math.floor(inside * 100),
-      points: Math.round(plane.points * inside),
-      coins: perfect ? 1 : 0,
-    };
-    this.score += capture.points;
-    this.photos += 1;
-    this.coins += capture.coins;
-    this.showScore();
-    const text = perfect ? `PERFECT! +${capture.points} and a coin` : `Great shot! +${capture.points}`;
-    this.getBinoculars().showMessage(text, GOOD_NEWS_COLOR, true);
-    Effects.playCatchSound(plane.stars);
-    Effects.vibrate(handEl, plane.stars);
-    Effects.burst(planeEl.object3D.position, CONFIG.rarity[plane.stars].color);
-    this.pendingCard = { card: Cards.makeCard(plane, capture, photo), photo: photo };
-  },
-
-  // The card shows up once the binoculars come down, so you can see it.
-  showPendingCard() {
-    if (!this.pendingCard) return;
-    Cards.show(this.pendingCard.card, this.pendingCard.photo);
-    this.pendingCard = null;
-  },
-
-  showScore() {
-    document.querySelector("#score-text").setAttribute("value",
-      `Score: ${this.score}\nPhotos: ${this.photos}   Coins: ${this.coins}`);
-  },
-
-  // Real or pretend planes? Shown under the score.
+  // Real or pretend planes? Shown on the ground in front of you.
   showSourceStatus() {
     const status = this.planeSource.getStatus ? this.planeSource.getStatus() : "Pretend planes";
     const statusEl = document.querySelector("#source-text");

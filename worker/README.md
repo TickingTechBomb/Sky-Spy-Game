@@ -17,9 +17,15 @@ The free Cloudflare plan is enough. No card is needed.
 6. Test it in a browser with a well-known public place, such as a big airport:
    `https://sky-spy-planes.YOUR-NAME.workers.dev/planes?lat=41.98&lon=-87.90`.
    You should see a list of planes.
-7. In `js/config.js`, set `liveDataUrl` to that address with `/planes` on the end.
+7. In `js/config.js`, set `liveDataUrl` to that address with `/planes` on the end, and
+   `liveInfoUrl` to the same address with `/info` on the end.
 
 Do not test with your home location in the address bar. The game sends it for you, rounded.
+
+## Updating the Worker
+
+When `worker/plane-proxy.js` changes, open the Worker in the Cloudflare dashboard, press
+**Edit code**, replace everything with the new file, and press **Deploy**.
 
 ## Notes
 
@@ -31,3 +37,5 @@ Do not test with your home location in the address bar. The game sends it for yo
   Never put the key in this repository.
 - Only the game's own web pages may read the Worker's answers (see `ALLOWED_ORIGINS`).
 - Plane data comes from adsb.lol under the Open Database License (ODbL 1.0).
+- `/info` looks up the route and make and model at adsbdb.com. It never returns the
+  plane's owner, because small planes are often owned by private people.

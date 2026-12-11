@@ -121,11 +121,11 @@ const LocationScreen = {
 document.addEventListener("DOMContentLoaded", () => LocationScreen.init());
 
 // ---------- compass: set which way is north ----------
-// Face real north (a phone compass helps), then press X on the left
-// controller. On a computer, press N.
+// Face real north (a phone compass helps), then press down on the left
+// thumbstick. On a computer, press N.
 AFRAME.registerComponent("compass", {
   init() {
-    document.querySelector("#left-hand").addEventListener("xbuttondown", () => this.setNorth());
+    document.querySelector("#left-hand").addEventListener("thumbstickdown", () => this.setNorth());
     window.addEventListener("keydown", (event) => {
       if (event.key === "n" || event.key === "N") this.setNorth();
     });

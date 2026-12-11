@@ -83,7 +83,6 @@ const SimPlaneSource = (function () {
       // "picture" holds what we need to draw our own picture of the plane
       picture: { shape: type.shape, color: airline.color, bodyColor: airline.bodyColor },
       stars: stars,
-      points: CONFIG.rarity[stars].points,
       position: { ...path.start },
       velocity: path.velocity,
       source: "sim",

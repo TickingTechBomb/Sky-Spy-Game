@@ -6,16 +6,22 @@
 //
 // Ask for planes like this:
 //   https://YOUR-WORKER.workers.dev/planes?lat=41.98&lon=-87.90
+// Ask about one plane (route, make and model) like this:
+//   https://YOUR-WORKER.workers.dev/info?hex=adab36&callsign=DAL1321
 //
 // Privacy: it keeps no records. It rounds the location to about
 // 1 km before asking adsb.lol, and it never stores where requests come from.
 //
 // Plane data comes from adsb.lol under the Open Database License (ODbL 1.0).
+// Routes and aircraft details come from adsbdb.com.
 // ============================================================
 
 const FEED_URL = "https://api.adsb.lol/v2/point";
 const RADIUS_NM = 25;          // search radius in nautical miles (about 46 km)
 const CACHE_SECONDS = 15;      // reuse an answer for this long, to stay under the feed's daily limit
+const INFO_CACHE_SECONDS = 3600;   // plane details rarely change, so keep them an hour
+const ADSBDB_URL = "https://api.adsbdb.com/v0";
+const USER_AGENT = "sky-spy-game";   // tells the data sites who is asking
 const ALLOWED_ORIGINS = [
   "https://tickingtechbomb.github.io",
   "http://localhost:8000",
@@ -26,6 +32,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }), origin);
     const url = new URL(request.url);
+    if (url.pathname === "/info") return withCors(await getInfoSafely(url, ctx), origin);
     if (url.pathname !== "/planes") return withCors(jsonResponse({ error: "Not found" }, 404), origin);
     const place = readPlace(url);
     if (!place) return withCors(jsonResponse({ error: "Send lat and lon" }, 400), origin);
@@ -56,7 +63,7 @@ async function getPlanes(place, env, ctx) {
   const saved = cache && (await cache.match(cacheKey));
   if (saved) return saved;
 
-  const headers = { "User-Agent": "sky-spy-game" };
+  const headers = { "User-Agent": USER_AGENT };
   if (env && env.ADSB_LOL_KEY) headers["x-api-key"] = env.ADSB_LOL_KEY;   // optional free key
   const answer = await fetch(`${FEED_URL}/${place.lat}/${place.lon}/${RADIUS_NM}`, { headers });
   if (!answer.ok) return jsonResponse({ error: "Plane feed said " + answer.status }, answer.status === 429 ? 429 : 502);
@@ -102,3 +109,73 @@ function withCors(response, origin) {
   copy.headers.set("Vary", "Origin");
   return copy;
 }
+
+// ---------- /info: route, make and model for one plane ----------
+
+async function getInfo(url, ctx) {
+  const hex = (url.searchParams.get("hex") || "").toLowerCase();
+  const callsign = (url.searchParams.get("callsign") || "").toUpperCase();
+  if (!/^[0-9a-f]{6}$/.test(hex)) return jsonResponse({ error: "Send a 6-letter hex code" }, 400);
+  if (callsign && !/^[A-Z0-9]{2,8}$/.test(callsign)) return jsonResponse({ error: "Bad callsign" }, 400);
+
+  const cacheKey = new Request(`https://cache.sky-spy/info/${hex}/${callsign}`);
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const saved = cache && (await cache.match(cacheKey));
+  if (saved) return saved;
+
+  // Ask both at once. If one fails, the other still shows.
+  const [aircraft, route] = await Promise.all([lookUpAircraft(hex), lookUpRoute(callsign)]);
+  const response = jsonResponse({ aircraft, route }, 200);
+  response.headers.set("Cache-Control", `public, max-age=${INFO_CACHE_SECONDS}`);
+  if (cache) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
+// Like getInfo, but if something breaks we still send a clear answer.
+async function getInfoSafely(url, ctx) {
+  try {
+    return await getInfo(url, ctx);
+  } catch (error) {
+    console.error("Plane info failed:", error.message);
+    return jsonResponse({ error: "Plane info is not answering" }, 502);
+  }
+}
+
+// Read JSON from a website. Gives back null if anything goes wrong.
+async function fetchJson(address) {
+  try {
+    const answer = await fetch(address, { headers: { "User-Agent": USER_AGENT } });
+    if (!answer.ok) return null;
+    return await answer.json();
+  } catch (error) {
+    console.error("Lookup failed:", address, error.message);
+    return null;
+  }
+}
+
+// Make and model. We leave out the owner, because small planes are often owned by private people.
+async function lookUpAircraft(hex) {
+  const data = await fetchJson(`${ADSBDB_URL}/aircraft/${hex}`);
+  const aircraft = data && data.response && data.response.aircraft;
+  if (!aircraft) return null;
+  return { manufacturer: aircraft.manufacturer || "", type: aircraft.type || "" };
+}
+
+// Where the flight is going. This is a best guess from the flight number.
+async function lookUpRoute(callsign) {
+  if (!callsign) return null;
+  const data = await fetchJson(`${ADSBDB_URL}/callsign/${callsign}`);
+  const route = data && data.response && data.response.flightroute;
+  if (!route) return null;
+  return {
+    airline: route.airline ? route.airline.name : "",
+    from: describeAirport(route.origin),
+    to: describeAirport(route.destination),
+  };
+}
+
+function describeAirport(airport) {
+  if (!airport) return null;
+  return { code: airport.iata_code || airport.icao_code || "", city: airport.municipality || "", name: airport.name || "" };
+}
+

@@ -1,6 +1,6 @@
-# Sky Spy: build spec (version 2)
+# Sky Spy: build spec (version 3)
 
-Version 2 keeps the WebXR game and adds binoculars, photo scoring, leveling, real-world sky positions and mixed reality. We build one milestone at a time and test each one on the headset.
+Version 3 turns Sky Spy into a live plane viewer (see below). We build one milestone at a time and test each one on the headset.
 
 ## How we build
 - Meta Quest 3, Meta Quest Browser, WebXR. A-Frame 1.8.0, plain HTML and JavaScript, no build step.
@@ -9,22 +9,15 @@ Version 2 keeps the WebXR game and adds binoculars, photo scoring, leveling, rea
 - A beginner reads the code: short functions, plain-language comments, settings in `js/config.js`.
 - No build step, framework or paid service without asking first.
 
-## Goal
-The player looks up from their real location, spots aircraft flying overhead, raises both hands like binoculars to zoom in, snaps photos and builds a collection of leveled aircraft cards.
+## Direction change (version 3, December 2026)
+Sky Spy is now a live plane viewer, not a game. The scoring, cards, photo capture, buildings, walls and signs are gone. Milestones 3, 4 and 5 below are dropped.
 
-## Core loop
-1. Set your location and point the compass arrow at real north (Milestone 6).
-2. Look around the sky and see planes where they really are.
-3. Hold both controllers up to your eyes to open the binoculars.
-4. Push the right thumbstick to zoom until the plane fills the frame.
-5. Pull the trigger when the frame turns green to take a photo.
-6. Earn XP and coins, and add the photo to the plane's card.
-7. Open the collection with the left menu button to look at your cards.
-
-## Key design rules
-- **Plane source:** the game gets planes from one plane source (`getPlanes()`). Simulated, free live and Flightradar24 sources plug in without changes to the game code.
-- **Original game:** similar mechanics to other spotting games are fine, but our tier names, numbers and items are our own.
-- **Privacy:** location is typed in or picked at run time and stays on the device. It is never stored in the code or repository. Coordinates are rounded before any request.
+- **Planes:** real planes near the player's location, each in its true direction in the sky, with an orange ring.
+- **Pointing:** point either controller near a ring. The laser snaps to the plane and the ring turns green.
+- **Info panel:** the trigger opens a panel that follows the plane, with a line from the panel to the plane. It shows the airline, flight number, make and model, height, speed and route (a best guess from adsbdb.com). The trigger at empty sky, or A, B, X or Y, closes it.
+- **Picture:** our own drawing of the plane type. Real photos are not possible: Planespotters' terms forbid relaying images, and its images cannot be used as VR textures.
+- **Binoculars:** the Y button brings them up for zoom. The trigger picks the plane in the middle.
+- **Compass:** press down on the left thumbstick while facing north.
 
 ## Milestones
 
@@ -40,7 +33,7 @@ Airfield, simulated planes, laser catching, cards and score.
 - The laser catch from Milestone 1 is removed.
 - **Done when:** on the headset, we can zoom in on a plane, take a green-frame photo and see the photo on the new card.
 
-### Milestone 3: XP, coins, levels and saving
+### Milestone 3: XP, coins, levels and saving (dropped)
 - Each photo gives XP to the player and to that model's card. Base XP grows with rarity.
 - **Player levels:** level N needs a growing amount of XP. The curve is in `config.js`.
 - **Card tiers by model XP (our own names):** Paper, Wood, Copper, Steel, Gold, Jet. The XP limits are in `config.js`.
@@ -48,11 +41,11 @@ Airfield, simulated planes, laser catching, cards and score.
 - **Saving:** progress goes in localStorage; photos go in IndexedDB, which holds more. The game handles empty or failing storage.
 - **Done when:** progress and photos survive closing and reopening the browser.
 
-### Milestone 4: clouds
+### Milestone 4: clouds (dropped)
 - Drifting clouds made of simple shapes, light enough for 72 frames per second.
 - At capture, measure how much of the plane is behind cloud. Less cloud gives more XP, and a clear shot gives a bonus coin.
 
-### Milestone 5: collection room and menu
+### Milestone 5: collection room and menu (dropped)
 - The left menu button opens a floating menu with the card gallery, sorted by rarity, tier or newest.
 - Point at a card to enlarge it, then flip it to see the back: registrations, airlines and routes seen.
 - Spend coins on upgrades such as a stabilizer (less jitter at high zoom) and radar range.
@@ -82,7 +75,7 @@ Airfield, simulated planes, laser catching, cards and score.
 ## Rules for all milestones
 - No accounts, chat, friend sharing, analytics or ads.
 - The repository is public. No last names, photos of people or personal details. First names only where the family approves them.
-- No copied airline logos, Flightradar24 photos or other games' art. We draw everything ourselves.
+- No copied airline logos, Flightradar24 photos or other games' art. We draw every plane ourselves.
 - Keep the frame rate smooth on the headset: 72 frames per second or better.
 
 ## Ideas for later

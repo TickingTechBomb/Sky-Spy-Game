@@ -1,11 +1,11 @@
 // ============================================================
 // SKY SPY SETTINGS
-// Change these numbers and colors to change the game.
+// Change these numbers and colors to change how Sky Spy works.
 // Save the file, then reload the page to see your change.
 // ============================================================
 
 const CONFIG = {
-  // ---------- Planes in the sky ----------
+  // ---------- Pretend planes (when there is no location) ----------
   planeCount: 4,      // how many planes fly at the same time (try 3 to 5)
   minSpeed: 18,       // slowest plane speed, in meters per second
   maxSpeed: 35,       // fastest plane speed, in meters per second
@@ -14,9 +14,11 @@ const CONFIG = {
   skyDistance: 380,   // planes appear and disappear this far away, in meters
   planeSize: 1.0,     // 1 = normal size, 2 = twice as big
 
-  // ---------- Binoculars ----------
-  binocularReach: 0.28,  // how close (in meters) both controllers must be to your head
-  binocularAim: 0.3,     // how straight ahead the controllers must point (0 = any way, 1 = exactly)
+  // ---------- Pointing and the info panel ----------
+  snapDegrees: 4,        // the laser snaps to a plane this close to where you point
+  panelDistance: 2.2,    // how far away the info panel floats, in meters
+
+  // ---------- Binoculars (press Y on the left controller) ----------
   minZoom: 1,            // zoom when the binoculars open
   maxZoom: 40,           // strongest zoom
   zoomSpeed: 1.5,        // how fast the thumbstick zooms
@@ -24,23 +26,14 @@ const CONFIG = {
   mouseAimSpeed: 0.003,  // computer only: how fast dragging turns the binoculars
   lensResolution: 1024,  // how sharp the lens view is (bigger = sharper but slower)
 
-  // ---------- Photos ----------
-  frameSize: 0.5,        // size of the framing box compared to the lens (0.5 = half)
-  minFill: 0.35,         // the plane must fill at least this much of the box (zoom in!)
-  goodFraming: 0.70,     // this much of the plane must be inside the box (0.7 = 70%)
-
-  // ---------- Cards ----------
-  cardSeconds: 5,     // how long a new card floats in front of you
-
-  // ---------- Rarity ----------
-  // chance = how often this star level shows up, in percent
-  // points = points for catching it the first time
+  // ---------- How common each pretend plane type is ----------
+  // chance = how often pretend planes with this many stars show up, in percent
   rarity: {
-    1: { name: "Common",    chance: 40, points: 10,  color: "#6f8296" },
-    2: { name: "Uncommon",  chance: 25, points: 25,  color: "#3f9b4f" },
-    3: { name: "Rare",      chance: 18, points: 50,  color: "#2f6fd6" },
-    4: { name: "Epic",      chance: 12, points: 100, color: "#8b46d1" },
-    5: { name: "Legendary", chance: 5,  points: 250, color: "#e0a019" },
+    1: { name: "Common",    chance: 40 },
+    2: { name: "Uncommon",  chance: 25 },
+    3: { name: "Rare",      chance: 18 },
+    4: { name: "Epic",      chance: 12 },
+    5: { name: "Legendary", chance: 5 },
   },
 
   // ---------- Made-up airlines ----------
@@ -97,6 +90,7 @@ const CONFIG = {
   // The plane proxy address (see worker/README.md), like
   // "https://sky-spy-planes.example.workers.dev/planes". Leave it empty for pretend planes only.
   liveDataUrl: "https://sky-spy-planes.planegame.workers.dev/planes",
+  liveInfoUrl: "https://sky-spy-planes.planegame.workers.dev/info",   // route, make and model for one plane
   livePollSeconds: 15,  // how often to ask for real planes (the free feed allows about 500 asks a day)
   skyDomeRadius: 350,   // real planes farther than this are shown at this distance, shrunk to match
   liveSizeBoost: 3,     // real planes look tiny! 1 = true size, 3 = three times bigger
