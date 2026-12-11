@@ -3,9 +3,14 @@
 // It is saved only on this device (in the browser's storage).
 // It is never put in the code or sent anywhere except, rounded to
 // about 1 km, to our plane proxy to ask which planes are nearby.
+//
+// The passcode for real planes is saved here too. Only people you give
+// a passcode to can see real planes.
 // ============================================================
 
 const LOCATION_KEY = "skySpy.location";
+const PASSCODE_KEY = "skySpy.passcode";
+const PASSCODE_HEADER = "X-Sky-Spy-Passcode";   // must match the plane proxy
 const FIND_ME_TIMEOUT_MS = 15000;   // give up looking after 15 seconds
 
 const PlayerLocation = {
@@ -46,6 +51,33 @@ const PlayerLocation = {
   },
 };
 
+// The passcode the plane proxy asks for. Empty text if none is saved.
+const Passcode = {
+  get() {
+    try {
+      return localStorage.getItem(PASSCODE_KEY) || "";
+    } catch (error) {
+      console.warn("Could not read the saved passcode:", error);
+      return "";
+    }
+  },
+
+  save(code) {
+    try {
+      localStorage.setItem(PASSCODE_KEY, code);
+      return true;
+    } catch (error) {
+      console.warn("Could not save the passcode:", error);
+      return false;
+    }
+  },
+};
+
+// The passcode travels in a header, not in the web address, so it stays out of web logs.
+function passcodeHeaders() {
+  return { [PASSCODE_HEADER]: Passcode.get() };
+}
+
 // ---------- The setup screen (before you enter VR) ----------
 
 const LocationScreen = {
@@ -58,7 +90,9 @@ const LocationScreen = {
     document.querySelector("#change-location").addEventListener("click", () => this.show());
     const place = PlayerLocation.get();
     if (place) this.fillIn(place);
-    if (!place && CONFIG.liveDataUrl) this.show();   // first visit: ask where we are
+    document.querySelector("#passcode-input").value = Passcode.get();
+    // First visit: ask where we are and for the passcode.
+    if (CONFIG.liveDataUrl && (!place || !Passcode.get())) this.show();
   },
 
   show() {
@@ -101,15 +135,19 @@ const LocationScreen = {
   },
 
   saveTyped() {
-    const lat = Number(document.querySelector("#lat-input").value);
-    const lon = Number(document.querySelector("#lon-input").value);
+    const latText = document.querySelector("#lat-input").value.trim();
+    const lonText = document.querySelector("#lon-input").value.trim();
+    const lat = Number(latText);
+    const lon = Number(lonText);
     const groundMeters = Number(document.querySelector("#ground-input").value) || 0;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    const missing = latText === "" || lonText === "";   // an empty box would count as 0
+    if (missing || !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
       this.status.textContent = "Latitude goes from -90 to 90, and longitude from -180 to 180.";
       return;
     }
     const northTurn = PlayerLocation.northTurn();   // keep the old north setting
-    const saved = PlayerLocation.save({ lat, lon, groundMeters, northTurn });
+    const passcode = document.querySelector("#passcode-input").value.trim();
+    const saved = PlayerLocation.save({ lat, lon, groundMeters, northTurn }) && Passcode.save(passcode);
     if (!saved) {
       this.status.textContent = "This browser would not save it, so real planes cannot start.";
       return;

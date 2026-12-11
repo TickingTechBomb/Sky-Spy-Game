@@ -9,6 +9,11 @@
 // Ask about one plane (route, make and model) like this:
 //   https://YOUR-WORKER.workers.dev/info?hex=adab36&callsign=DAL1321
 //
+// Passcode: every request must carry a passcode in the X-Sky-Spy-Passcode
+// header. The good passcodes live only in a Worker secret named ACCESS_CODES
+// (one per person, separated by commas), never in this file or the page.
+// If that secret is missing, every request is turned away.
+//
 // Privacy: it keeps no records. It rounds the location to about
 // 1 km before asking adsb.lol, and it never stores where requests come from.
 //
@@ -22,6 +27,7 @@ const CACHE_SECONDS = 15;      // reuse an answer for this long, to stay under t
 const INFO_CACHE_SECONDS = 3600;   // plane details rarely change, so keep them an hour
 const ADSBDB_URL = "https://api.adsbdb.com/v0";
 const USER_AGENT = "sky-spy-game";   // tells the data sites who is asking
+const PASSCODE_HEADER = "X-Sky-Spy-Passcode";
 const ALLOWED_ORIGINS = [
   "https://tickingtechbomb.github.io",
   "http://localhost:8000",
@@ -31,6 +37,9 @@ export default {
   async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }), origin);
+    if (!hasGoodPasscode(request, env)) {
+      return withCors(jsonResponse({ error: "Passcode not accepted" }, 401), origin);
+    }
     const url = new URL(request.url);
     if (url.pathname === "/info") return withCors(await getInfoSafely(url, ctx), origin);
     if (url.pathname !== "/planes") return withCors(jsonResponse({ error: "Not found" }, 404), origin);
@@ -44,6 +53,30 @@ export default {
     }
   },
 };
+
+// ---------- Passcode ----------
+
+// Is the passcode in the request one of the codes in the ACCESS_CODES secret?
+function hasGoodPasscode(request, env) {
+  const secret = (env && env.ACCESS_CODES) || "";
+  const goodCodes = secret.split(",").map((code) => code.trim()).filter(Boolean);   // drop blanks
+  if (goodCodes.length === 0) return false;   // no secret set up yet: let nobody in
+  const given = (request.headers.get(PASSCODE_HEADER) || "").trim();
+  return goodCodes.some((code) => sameText(code, given));
+}
+
+// Compare two pieces of text, always checking every letter. A quick
+// "stop at the first wrong letter" check can leak hints about the code.
+function sameText(a, b) {
+  let difference = a.length ^ b.length;
+  const longest = Math.max(a.length, b.length);
+  for (let i = 0; i < longest; i++) {
+    difference |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  }
+  return difference === 0;
+}
+
+// ---------- /planes: planes near a place ----------
 
 // Read and round the location. Two decimals is about 1 km.
 function readPlace(url) {
@@ -106,6 +139,11 @@ function withCors(response, origin) {
   const copy = new Response(response.body, response);
   if (ALLOWED_ORIGINS.includes(origin)) copy.headers.set("Access-Control-Allow-Origin", origin);
   copy.headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
+  copy.headers.set("Access-Control-Allow-Headers", PASSCODE_HEADER);
+  copy.headers.set("Access-Control-Max-Age", "86400");   // browsers ask about the header once a day
+  // The Worker's own cache (above) shares answers between asks. Browsers must not
+  // keep a copy, so a passcode-checked answer never shows up later without one.
+  copy.headers.set("Cache-Control", "no-store");
   copy.headers.set("Vary", "Origin");
   return copy;
 }

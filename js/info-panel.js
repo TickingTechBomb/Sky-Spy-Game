@@ -31,7 +31,7 @@ async function lookUpPlaneInfo(live) {
   if (infoLookups.has(key)) return infoLookups.get(key);
   const url = `${CONFIG.liveInfoUrl}?hex=${encodeURIComponent(live.hex)}&callsign=${encodeURIComponent(live.callsign)}`;
   try {
-    const answer = await fetch(url);
+    const answer = await fetch(url, { headers: passcodeHeaders() });
     if (!answer.ok) throw new Error("The plane proxy said " + answer.status);
     const info = await answer.json();
     infoLookups.set(key, info);

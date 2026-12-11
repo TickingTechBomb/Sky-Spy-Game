@@ -22,6 +22,23 @@ The free Cloudflare plan is enough. No card is needed.
 
 Do not test with your home location in the address bar. The game sends it for you, rounded.
 
+## Passcodes: who can see real planes
+
+The game page is public, so the Worker only answers people who have a passcode.
+The good passcodes live only in Cloudflare, never in this repository.
+
+1. Make one passcode for each person, such as three or four random words joined
+   by dashes (for example `maple-rocket-tuesday-lamp`). Longer is harder to guess.
+2. In Cloudflare, open the `sky-spy-planes` Worker, then **Settings**, then
+   **Variables and Secrets**. Press **Add**, choose type **Secret**, name it
+   `ACCESS_CODES`, and paste the passcodes separated by commas. Press **Deploy**.
+3. Give each person their passcode. They type it under **Change location** in the game.
+4. To cut someone off, edit `ACCESS_CODES`, remove their passcode, and deploy.
+
+If `ACCESS_CODES` is missing or empty, the Worker turns everyone away.
+Testing in a browser address bar now shows "Passcode not accepted", because the
+address bar cannot send the passcode.
+
 ## Updating the Worker
 
 When `worker/plane-proxy.js` changes, open the Worker in the Cloudflare dashboard, press
@@ -36,6 +53,7 @@ When `worker/plane-proxy.js` changes, open the Worker in the Cloudflare dashboar
   **Settings**, then **Variables and Secrets**, add a secret named `ADSB_LOL_KEY`.
   Never put the key in this repository.
 - Only the game's own web pages may read the Worker's answers (see `ALLOWED_ORIGINS`).
+  That stops other websites, but not other programs, so the passcode is the real lock.
 - Plane data comes from adsb.lol under the Open Database License (ODbL 1.0).
 - `/info` looks up the route and make and model at adsbdb.com. It never returns the
   plane's owner, because small planes are often owned by private people.

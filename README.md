@@ -23,7 +23,8 @@ It is plain HTML and JavaScript with [A-Frame](https://aframe.io). There is no b
 The game can show real planes flying near you right now.
 
 1. Set up the free plane proxy once. The steps are in `worker/README.md`.
-2. Open the game and press **Change location**. Use your location or type it in. It stays on your device.
+2. Open the game and press **Change location**. Use your location or type it in, and enter your passcode. Both stay on your device.
+   Real planes need a passcode from the owner. Without one, no real planes show.
 3. In VR, face north and press down on the left thumbstick (or **N** on a keyboard). The yellow arrow on the ground now points north.
 
 Without a location or proxy, the game uses pretend planes. Real plane data comes from [adsb.lol](https://adsb.lol) under the Open Database License. Routes and aircraft details come from [adsbdb.com](https://www.adsbdb.com). Routes are a best guess from the flight number and can be wrong.
@@ -83,3 +84,4 @@ Open `js/config.js`. It has how close the laser snaps, how far away the info pan
 - No copied airline logos or photos. We draw every plane ourselves.
 - Airlines and tail numbers in the pretend planes are made up.
 - Your location stays on your device. It is rounded to about 1 km before the game asks for nearby planes, and it is never put in this repository.
+- Real plane data needs a passcode. Passcodes live only in Cloudflare and on each person's device, never in this repository.
