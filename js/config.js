@@ -96,7 +96,7 @@ const CONFIG = {
   // ---------- Real planes ----------
   // The plane proxy address (see worker/README.md), like
   // "https://sky-spy-planes.example.workers.dev/planes". Leave it empty for pretend planes only.
-  liveDataUrl: "",
+  liveDataUrl: "https://sky-spy-planes.planegame.workers.dev/planes",
   livePollSeconds: 15,  // how often to ask for real planes (the free feed allows about 500 asks a day)
   skyDomeRadius: 350,   // real planes farther than this are shown at this distance, shrunk to match
   liveSizeBoost: 3,     // real planes look tiny! 1 = true size, 3 = three times bigger

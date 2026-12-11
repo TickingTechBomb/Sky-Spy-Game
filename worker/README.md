@@ -7,7 +7,8 @@ The free Cloudflare plan is enough. No card is needed.
 ## One-time setup
 
 1. Make a free account at https://dash.cloudflare.com/sign-up.
-2. In the dashboard, open **Workers & Pages**, then **Create**, then **Create Worker**.
+2. In the dashboard, open **Compute**, then **Workers & Pages**. Press
+   **Create application**, then **Start with Hello World!**.
 3. Name it `sky-spy-planes` and press **Deploy**.
 4. Press **Edit code**. Delete everything in the editor, paste in all of
    `worker/plane-proxy.js`, and press **Deploy** again.
