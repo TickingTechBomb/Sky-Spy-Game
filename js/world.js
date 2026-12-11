@@ -224,9 +224,11 @@ AFRAME.registerComponent("tree", {
 AFRAME.registerComponent("city", {
   schema: {
     count: { default: 34 },
-    nearest: { default: 175 },   // closest a building can be
-    farthest: { default: 330 },  // farthest a building can be
-    wallClearance: { default: 170 },  // no buildings inside this square (the walls are at 160)
+    // Buildings stand farther away than the planes fly (CONFIG.skyDomeRadius),
+    // so a plane is always in front of the city, never hidden behind it.
+    nearest: { default: 420 },   // closest a building can be
+    farthest: { default: 700 },  // farthest a building can be
+    wallClearance: { default: 400 },  // no buildings inside this square
   },
   init() {
     this.el.classList.add("scenery");   // buildings can block your view of a plane
@@ -246,7 +248,7 @@ AFRAME.registerComponent("city", {
   addBuilding(x, z, random) {
     const width = 18 + random() * 22;
     const depth = 18 + random() * 22;
-    const height = 30 + random() * 90;
+    const height = 15 + random() * 45;   // low, so the sky stays open near the horizon
     const building = addShape(this.el, {
       geometry: `primitive: box; width: ${width}; height: ${height}; depth: ${depth}`,
       material: "roughness: 0.9",
@@ -254,7 +256,7 @@ AFRAME.registerComponent("city", {
       position: `${x} ${height / 2} ${z}`,
       rotation: `0 ${random() * 90} 0`,
     });
-    if (height > 90) {
+    if (height > 50) {
       addShape(building, {
         geometry: "primitive: cylinder; radius: 0.4; height: 14; segmentsRadial: 5",
         material: "color: #cfd5da",

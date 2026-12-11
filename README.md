@@ -16,6 +16,16 @@ It is plain HTML and JavaScript with [A-Frame](https://aframe.io). There is no b
   - Right-click (or press B) to open or close the binoculars.
   - Scroll to zoom, drag to aim, and click to take a photo.
 
+## Real planes
+
+The game can show real planes flying near you right now.
+
+1. Set up the free plane proxy once. The steps are in `worker/README.md`.
+2. Open the game and press **Change location**. Use your location or type it in. It stays on your device.
+3. In VR, face north and press **X** on the left controller (or **N** on a keyboard). The yellow arrow on the ground now points north.
+
+Without a location or proxy, the game uses pretend planes. Real plane data comes from [adsb.lol](https://adsb.lol) under the Open Database License.
+
 ## Run it on your computer
 
 Browsers block some features on pages opened straight from a file, so run a small local web server:
@@ -50,6 +60,10 @@ Open `js/config.js`. It has plane speed, how many planes fly, plane sizes, binoc
 | `index.html` | The 3D scene: sky, ground, runway, tower, score board, player |
 | `js/config.js` | Settings you can change |
 | `js/planes-sim.js` | The pretend plane source |
+| `js/planes-live.js` | The real plane source, through the plane proxy |
+| `js/location.js` | The "Where are you?" screen and the compass |
+| `js/sky-math.js` | Turns a real plane's latitude, longitude and height into a spot in our sky |
+| `worker/plane-proxy.js` | The small server that fetches real planes (see `worker/README.md`) |
 | `js/game.js` | Puts planes in the sky, moves them and scores photos |
 | `js/cards.js` | Makes and draws the collectible cards with your photo |
 | `js/plane-model.js` | Builds each plane out of simple shapes |
@@ -66,3 +80,4 @@ Open `js/config.js`. It has plane speed, how many planes fly, plane sizes, binoc
 - No last names, photos, addresses or other personal details in this repository. First names appear only where the family chose to show them.
 - No copied airline logos or photos. We draw everything ourselves.
 - Airlines and tail numbers in the pretend planes are made up.
+- Your location stays on your device. It is rounded to about 1 km before the game asks for nearby planes, and it is never put in this repository.

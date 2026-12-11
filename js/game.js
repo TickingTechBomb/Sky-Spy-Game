@@ -2,18 +2,55 @@
 // THE GAME: puts planes in the sky, moves them, and scores photos.
 // ============================================================
 
-// Which plane source to use. Later we can switch to a live source here.
+// Which plane source to use: real planes if we know where you are
+// and have a plane proxy address, otherwise pretend planes.
 function choosePlaneSource() {
+  if (CONFIG.liveDataUrl && PlayerLocation.get()) return LivePlaneSource;
   return SimPlaneSource;
+}
+
+// Real planes can be tiny, so each one gets a yellow ring you can see from far away.
+// The rings live on their own layer, which the binocular camera does not film.
+const MARKER_LAYER = 5;
+const MARKER_SIZE = 0.045;   // ring size compared to its distance (about 2.5 degrees across)
+const MARKER_COLOR = "#ffd84d";
+let markerTexture = null;   // drawn once, then shared by every ring
+
+// Draw a yellow ring on a small canvas.
+function drawMarkerTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  ctx.strokeStyle = MARKER_COLOR;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.arc(32, 32, 26, 0, Math.PI * 2);
+  ctx.stroke();
+  return new THREE.CanvasTexture(canvas);
+}
+
+function makeMarker() {
+  if (!markerTexture) markerTexture = drawMarkerTexture();
+  const marker = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: markerTexture, transparent: true, depthTest: false, fog: false,
+  }));
+  marker.layers.set(MARKER_LAYER);
+  return marker;
 }
 
 // ---------- flying-plane: one plane moving across the sky ----------
 AFRAME.registerComponent("flying-plane", {
   init() {
     const plane = this.el.planeData;
-    this.velocity = new THREE.Vector3(plane.velocity.x, plane.velocity.y, plane.velocity.z);
-    this.needsAiming = true;
+    this.velocity = new THREE.Vector3();
+    this.facing = new THREE.Vector3();
     buildPlaneModel(this.el, plane);
+    if (plane.source === "live") {
+      this.marker = makeMarker();
+      this.el.object3D.add(this.marker);
+      this.el.sceneEl.camera.layers.enable(MARKER_LAYER);   // the player's eyes see rings
+    }
+    this.updateFromSource(plane);
   },
 
   // The plane source sent a fresh position and speed.
@@ -21,6 +58,14 @@ AFRAME.registerComponent("flying-plane", {
     this.el.planeData = plane;
     this.el.object3D.position.set(plane.position.x, plane.position.y, plane.position.z);
     this.velocity.set(plane.velocity.x, plane.velocity.y, plane.velocity.z);
+    // Real planes say which way their nose points. Pretend planes point where they fly.
+    this.facing.copy(plane.facing || plane.velocity);
+    const scale = plane.displayScale || 1;
+    this.el.object3D.scale.setScalar(scale);
+    if (this.marker) {
+      const ringSize = this.el.object3D.position.length() * MARKER_SIZE;
+      this.marker.scale.setScalar(ringSize / scale);   // same size on screen, near or far
+    }
     this.needsAiming = true;
   },
 
@@ -29,7 +74,7 @@ AFRAME.registerComponent("flying-plane", {
     const object = this.el.object3D;
     if (this.needsAiming) {
       // Point the nose the way the plane is flying.
-      object.lookAt(object.position.clone().add(this.velocity));
+      object.lookAt(object.position.clone().add(this.facing));
       this.needsAiming = false;
     }
     const seconds = Math.min(timeDelta / 1000, 0.1);   // skip big jumps after a pause
@@ -58,6 +103,7 @@ AFRAME.registerComponent("sky-spy-game", {
     window.addEventListener("pointerdown", () => Effects.unlockSound());
     this.el.addEventListener("enter-vr", () => Effects.unlockSound());
     this.showScore();
+    this.el.addEventListener("north-changed", () => this.syncWithSource());
     this.syncWithSource();
     this.syncTimer = setInterval(() => this.syncWithSource(), CONFIG.syncSeconds * 1000);
   },
@@ -93,6 +139,7 @@ AFRAME.registerComponent("sky-spy-game", {
       console.error("The plane source failed:", error);
       return;
     }
+    this.showSourceStatus();
     try {
       this.placePlanes(planes);
     } catch (error) {
@@ -185,5 +232,12 @@ AFRAME.registerComponent("sky-spy-game", {
   showScore() {
     document.querySelector("#score-text").setAttribute("value",
       `Score: ${this.score}\nPhotos: ${this.photos}   Coins: ${this.coins}`);
+  },
+
+  // Real or pretend planes? Shown under the score.
+  showSourceStatus() {
+    const status = this.planeSource.getStatus ? this.planeSource.getStatus() : "Pretend planes";
+    const statusEl = document.querySelector("#source-text");
+    if (statusEl.getAttribute("value") !== status) statusEl.setAttribute("value", status);
   },
 });

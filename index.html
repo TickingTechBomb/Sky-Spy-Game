@@ -14,13 +14,51 @@
   <script src="js/billboard.js"></script>
   <script src="js/plane-model.js"></script>
   <script src="js/planes-sim.js"></script>
+  <script src="js/sky-math.js"></script>
+  <script src="js/location.js"></script>
+  <script src="js/planes-live.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/framing.js"></script>
   <script src="js/binoculars.js"></script>
   <script src="js/game.js"></script>
+  <style>
+    /* The "where are you?" screen, shown before you enter VR */
+    #location-panel {
+      position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+      background: rgba(20, 60, 110, 0.85); font-family: sans-serif; color: #fff;
+    }
+    #location-panel[hidden] { display: none; }
+    #location-panel .box { background: #1c64cf; padding: 24px; border-radius: 14px; max-width: 420px; }
+    #location-panel label { display: block; margin: 10px 0 4px; }
+    #location-panel input { width: 100%; padding: 8px; font-size: 18px; box-sizing: border-box; }
+    #location-panel button, #change-location { margin: 12px 6px 0 0; padding: 10px 14px; font-size: 16px; border: 0; border-radius: 8px; cursor: pointer; }
+    #location-panel .small { font-size: 13px; opacity: 0.85; }
+    #change-location { position: fixed; left: 12px; bottom: 12px; z-index: 5; }
+  </style>
 </head>
 <body>
+  <!-- Where are you spotting from? It stays on this device. -->
+  <div id="location-panel" hidden>
+    <div class="box">
+      <h2>Where are you?</h2>
+      <p>Tell the game where you are so real planes show up in the right spot. Your location stays on this device.</p>
+      <button id="use-my-location">Use my location</button>
+      <label for="lat-input">Latitude</label>
+      <input id="lat-input" type="number" step="0.0001" placeholder="like 41.98">
+      <label for="lon-input">Longitude</label>
+      <input id="lon-input" type="number" step="0.0001" placeholder="like -87.90">
+      <label for="ground-input">Ground height above sea level (meters)</label>
+      <input id="ground-input" type="number" step="1" value="0">
+      <p id="location-status" class="small"></p>
+      <button id="save-location">Save</button>
+      <button id="pretend-planes">Pretend planes only</button>
+      <p class="small">After you enter VR, face north and press X on the left controller (N on a keyboard) to line up the sky.</p>
+      <p class="small">Real plane data from adsb.lol, under the Open Database License.</p>
+    </div>
+  </div>
+  <button id="change-location">Change location</button>
+
   <!--
     The whole game lives inside <a-scene>.
     fog makes faraway things fade softly into the sky.
@@ -48,11 +86,12 @@
     <a-plane painted="pattern: runway; repeat: 9 1" width="280" height="30"
              rotation="-90 0 0" position="0 0.03 -45" material="roughness: 1"></a-plane>
 
-    <!-- ===== Airfield walls (a big square around everything) ===== -->
-    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 -160"></a-box>
-    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 160"></a-box>
-    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="-160 7 0"></a-box>
-    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="160 7 0"></a-box>
+    <!-- ===== Airfield walls (a big square around everything) =====
+         They are low, so planes near the horizon stay in view. -->
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 1" width="320" height="3" depth="2" position="0 1.5 -160"></a-box>
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 1" width="320" height="3" depth="2" position="0 1.5 160"></a-box>
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 1" width="2" height="3" depth="320" position="-160 1.5 0"></a-box>
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 1" width="2" height="3" depth="320" position="160 1.5 0"></a-box>
 
     <!-- ===== Giant billboard on the far wall, straight ahead ===== -->
     <a-entity class="scenery" id="billboard" position="10 0 -157">
@@ -96,7 +135,8 @@
     <a-entity tree position="90 0 35"></a-entity>
     <a-entity tree position="-80 0 45"></a-entity>
 
-    <!-- ===== City towers outside the walls ===== -->
+    <!-- ===== City towers, far away and low. They sit past the planes,
+         so they never hide a plane. ===== -->
     <!-- Things with class="scenery" can block your view of a plane. -->
     <a-entity city></a-entity>
 
@@ -108,8 +148,9 @@
       <a-box position="0 2.33 0.05" width="2.5" height="0.12" depth="0.6" rotation="15 0 0" color="#34b6e4"></a-box>
       <a-text value="Wesley's Sky Spy" position="0 2.05 0.06" align="center" color="#1c64cf" width="3.6"></a-text>
       <a-text id="score-text" value="" position="0 1.7 0.06" align="center" color="#17212b" width="2.6"></a-text>
+      <a-text id="source-text" value="" position="0 1.48 0.06" align="center" color="#1c64cf" width="1.6"></a-text>
       <a-text value="Hold both controllers up to your eyes like binoculars. Push the thumbstick to zoom. Pull the trigger when the box turns green!"
-              position="0 1.3 0.06" align="center" color="#4a5866" width="1.9" wrap-count="44"></a-text>
+              position="0 1.25 0.06" align="center" color="#4a5866" width="1.9" wrap-count="44"></a-text>
     </a-entity>
 
     <!-- ===== Planes fly inside here ===== -->
@@ -126,6 +167,13 @@
       <a-entity id="head" camera look-controls binoculars position="0 1.6 0"></a-entity>
       <a-entity id="left-hand" meta-touch-controls="hand: left"></a-entity>
       <a-entity id="right-hand" meta-touch-controls="hand: right"></a-entity>
+    </a-entity>
+
+    <!-- ===== Compass: a yellow arrow on the ground that points north ===== -->
+    <a-entity id="compass" compass position="0 0.03 0">
+      <a-triangle vertex-a="0 0 -3" vertex-b="-0.35 0 -2.3" vertex-c="0.35 0 -2.3"
+                  material="shader: flat; color: #ffd84d; side: double"></a-triangle>
+      <a-text value="N" position="0 0.01 -1.9" rotation="-90 0 0" align="center" color="#ffd84d" width="4"></a-text>
     </a-entity>
   </a-scene>
 </body>

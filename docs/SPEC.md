@@ -31,7 +31,7 @@ The player looks up from their real location, spots aircraft flying overhead, ra
 ### Milestone 1: first playable (done)
 Airfield, simulated planes, laser catching, cards and score.
 
-### Milestone 2: binoculars and photo capture
+### Milestone 2: binoculars and photo capture (done)
 - **Open the binoculars:** both controllers within about 25 cm of the head and pointing forward. Lowering either hand closes them. On a desktop, hold the right mouse button.
 - **Lens view:** a second "telephoto" camera renders into the lenses. The rest of the world stays normal, which avoids motion sickness.
 - **Zoom:** the right thumbstick sets 1x to 40x zoom; the mouse wheel does the same on a desktop. At higher zoom, smoothing reduces jitter.
@@ -57,15 +57,16 @@ Airfield, simulated planes, laser catching, cards and score.
 - Point at a card to enlarge it, then flip it to see the back: registrations, airlines and routes seen.
 - Spend coins on upgrades such as a stabilizer (less jitter at high zoom) and radar range.
 
-### Milestone 6: real location, compass and live planes (free source)
+### Milestone 6: real location, compass and live planes (built early, December 2026)
 - **Location:** a setup screen to type your location or use the browser's location. Ground elevation is typed in or defaults to 0.
 - **Compass:** the Quest has no compass, so the player turns a virtual arrow until it points at real north.
 - **Sky projection:** convert each plane's latitude, longitude and altitude to East-North-Up meters around the player (WGS84 to ENU).
 - **Visual scaling:** keep each plane's true direction in the sky, place it at a comfortable sky-dome distance, and scale the model by its true distance so it looks right.
 - **Smooth movement:** between updates, move planes using their ground speed, track and climb rate, and turn them to match their heading.
-- **Live data:** pick adsb.lol or airplanes.live after checking current terms, rate limits and browser (CORS) support. Poll no more than once every 10 seconds, and stop polling when the page is hidden.
+- **Live data:** adsb.lol (ODbL 1.0). It blocks browser requests (CORS), and airplanes.live now needs a key, so a free Cloudflare Worker (`worker/`) fetches it and returns only the needed fields. The game polls every 15 seconds, only while the page is showing.
+- **Visibility:** show only the 12 closest planes above the horizon, each with a yellow ring. Walls are low, and the city stands past the sky dome so it never hides a plane.
 - If the source fails, fall back to simulated planes.
-- A small waist-high radar table shows blips around you.
+- **Still to do:** a small waist-high radar table that shows blips around you.
 
 ### Milestone 7: mixed reality mode
 - A toggle switches between the virtual airfield and passthrough (WebXR immersive-ar), so planes appear over the real sky.

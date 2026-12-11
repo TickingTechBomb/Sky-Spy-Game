@@ -61,27 +61,47 @@ const CONFIG = {
   //   tail:    "normal", "T" (tail wing on top of the fin) or "none"
   //   extra:   "" (nothing), "hump" (747), "tall" (A380 double deck),
   //            "bulge" (Beluga), "prop" (propeller) or "pointy" (Concorde nose)
+  //   icao:    the type codes real plane data uses for this plane (like "B738")
   planeTypes: [
     // 1 star
-    { model: "Boeing 737-800",     aircraftType: "Airliner",     stars: 1, shape: { length: 40, wing: "low",   sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
-    { model: "Airbus A320",        aircraftType: "Airliner",     stars: 1, shape: { length: 38, wing: "low",   sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Boeing 737-800",     aircraftType: "Airliner",     stars: 1, icao: ["B738"], shape: { length: 40, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Boeing 737 MAX",     aircraftType: "Airliner",     stars: 1, icao: ["B38M", "B39M", "B37M"], shape: { length: 40, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Boeing 737",         aircraftType: "Airliner",     stars: 1, icao: ["B737", "B739", "B736"], shape: { length: 36, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Airbus A320",        aircraftType: "Airliner",     stars: 1, icao: ["A320", "A20N"], shape: { length: 38, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Airbus A319",        aircraftType: "Airliner",     stars: 1, icao: ["A319", "A19N"], shape: { length: 34, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
     // The real Cessna 172 is only 8 meters long. We made it bigger so you can see it.
-    { model: "Cessna 172",         aircraftType: "Small plane",  stars: 1, shape: { length: 16, wing: "high",  sweep: 0,  engines: 0, engineSpot: "wing", tail: "normal", extra: "prop" } },
+    { model: "Cessna 172",         aircraftType: "Small plane",  stars: 1, icao: ["C172"], shape: { length: 16, wing: "high", sweep: 0, engines: 0, engineSpot: "wing", tail: "normal", extra: "prop" } },
     // 2 stars
-    { model: "Embraer E175",       aircraftType: "Regional jet", stars: 2, shape: { length: 32, wing: "low",   sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
-    { model: "Bombardier CRJ900",  aircraftType: "Regional jet", stars: 2, shape: { length: 36, wing: "low",   sweep: 25, engines: 2, engineSpot: "rear", tail: "T",      extra: "" } },
-    { model: "Airbus A321neo",     aircraftType: "Airliner",     stars: 2, shape: { length: 45, wing: "low",   sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Embraer E175",       aircraftType: "Regional jet", stars: 2, icao: ["E75L", "E75S", "E170"], shape: { length: 32, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Bombardier CRJ900",  aircraftType: "Regional jet", stars: 2, icao: ["CRJ9", "CRJ7", "CRJ2"], shape: { length: 36, wing: "low", sweep: 25, engines: 2, engineSpot: "rear", tail: "T", extra: "" } },
+    { model: "Airbus A321",        aircraftType: "Airliner",     stars: 2, icao: ["A21N", "A321"], shape: { length: 45, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Boeing 757",         aircraftType: "Airliner",     stars: 2, icao: ["B752", "B753"], shape: { length: 47, wing: "low", sweep: 25, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Dash 8 Q400",        aircraftType: "Propeller airliner", stars: 2, icao: ["DH8D", "DH8C", "AT76", "AT75"], shape: { length: 33, wing: "high", sweep: 0, engines: 2, engineSpot: "wing", tail: "T", extra: "" } },
     // 3 stars
-    { model: "Boeing 787",         aircraftType: "Wide-body",    stars: 3, shape: { length: 57, wing: "low",   sweep: 30, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
-    { model: "Airbus A350",        aircraftType: "Wide-body",    stars: 3, shape: { length: 66, wing: "low",   sweep: 30, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
-    { model: "C-17",               aircraftType: "Military cargo", stars: 3, shape: { length: 53, wing: "high", sweep: 25, engines: 4, engineSpot: "wing", tail: "T",     extra: "" } },
+    { model: "Boeing 787",         aircraftType: "Wide-body",    stars: 3, icao: ["B788", "B789", "B78X"], shape: { length: 57, wing: "low", sweep: 30, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Boeing 777",         aircraftType: "Wide-body",    stars: 3, icao: ["B772", "B773", "B77W", "B77L", "B779"], shape: { length: 70, wing: "low", sweep: 32, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Boeing 767",         aircraftType: "Wide-body",    stars: 3, icao: ["B762", "B763", "B764"], shape: { length: 55, wing: "low", sweep: 30, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "Airbus A350",        aircraftType: "Wide-body",    stars: 3, icao: ["A359", "A35K"], shape: { length: 66, wing: "low", sweep: 30, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
+    { model: "C-17",               aircraftType: "Military cargo", stars: 3, icao: ["C17"], shape: { length: 53, wing: "high", sweep: 25, engines: 4, engineSpot: "wing", tail: "T", extra: "" } },
     // 4 stars
-    { model: "Boeing 747-8",       aircraftType: "Jumbo jet",    stars: 4, shape: { length: 76, wing: "low",   sweep: 35, engines: 4, engineSpot: "wing", tail: "normal", extra: "hump" } },
-    { model: "Airbus A380",        aircraftType: "Jumbo jet",    stars: 4, shape: { length: 73, wing: "low",   sweep: 33, engines: 4, engineSpot: "wing", tail: "normal", extra: "tall" } },
+    { model: "Boeing 747-8",       aircraftType: "Jumbo jet",    stars: 4, icao: ["B748"], shape: { length: 76, wing: "low", sweep: 35, engines: 4, engineSpot: "wing", tail: "normal", extra: "hump" } },
+    { model: "Boeing 747-400",     aircraftType: "Jumbo jet",    stars: 4, icao: ["B744", "B742"], shape: { length: 71, wing: "low", sweep: 35, engines: 4, engineSpot: "wing", tail: "normal", extra: "hump" } },
+    { model: "Airbus A380",        aircraftType: "Jumbo jet",    stars: 4, icao: ["A388"], shape: { length: 73, wing: "low", sweep: 33, engines: 4, engineSpot: "wing", tail: "normal", extra: "tall" } },
+    { model: "MD-11",              aircraftType: "Wide-body cargo", stars: 4, icao: ["MD11"], shape: { length: 61, wing: "low", sweep: 35, engines: 2, engineSpot: "wing", tail: "normal", extra: "" } },
     // 5 stars
-    { model: "Airbus Beluga XL",   aircraftType: "Super cargo",  stars: 5, shape: { length: 63, wing: "low",   sweep: 28, engines: 2, engineSpot: "wing", tail: "normal", extra: "bulge" } },
-    { model: "Concorde",           aircraftType: "Supersonic (retired)", stars: 5, shape: { length: 62, wing: "delta", sweep: 0, engines: 4, engineSpot: "wing", tail: "none", extra: "pointy" } },
+    { model: "Airbus Beluga XL",   aircraftType: "Super cargo",  stars: 5, icao: ["A337", "A3ST"], shape: { length: 63, wing: "low", sweep: 28, engines: 2, engineSpot: "wing", tail: "normal", extra: "bulge" } },
+    { model: "Concorde",           aircraftType: "Supersonic (retired)", stars: 5, icao: ["CONC"], shape: { length: 62, wing: "delta", sweep: 0, engines: 4, engineSpot: "wing", tail: "none", extra: "pointy" } },
   ],
+
+  // ---------- Real planes ----------
+  // The plane proxy address (see worker/README.md), like
+  // "https://sky-spy-planes.example.workers.dev/planes". Leave it empty for pretend planes only.
+  liveDataUrl: "",
+  livePollSeconds: 15,  // how often to ask for real planes (the free feed allows about 500 asks a day)
+  skyDomeRadius: 350,   // real planes farther than this are shown at this distance, shrunk to match
+  liveSizeBoost: 3,     // real planes look tiny! 1 = true size, 3 = three times bigger
+  unknownTypeStars: 2,
+  maxLivePlanes: 12,    // show only the closest real planes, to keep the headset smooth  // stars for real plane types that are not in the list above
 
   // ---------- Advanced ----------
   syncSeconds: 1,     // how often the game asks the plane source for planes
