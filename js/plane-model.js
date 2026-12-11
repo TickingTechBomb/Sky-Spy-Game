@@ -25,7 +25,6 @@ function buildPlaneModel(planeEl, plane) {
   addTail(p);
   addEngines(p);
   addExtras(p);
-  addHitArea(p);
 }
 
 // One part of the plane. Low-poly shapes with flat shading look clean and run fast.
@@ -120,14 +119,4 @@ function addExtras(p) {
     const propeller = addPart(p, `primitive: box; width: ${r * 3.2}; height: ${r * 0.25}; depth: ${r * 0.1}`, "#2a2a2a", `0 0 ${L * 0.36 + r * 1.85}`);
     propeller.setAttribute("animation", "property: rotation; to: 0 0 360; loop: true; dur: 150; easing: linear");
   }
-}
-
-// The invisible "catch bubble". It is bigger than the plane so catching feels fair.
-// The "catchable" class tells the lasers and the mouse they can hit it.
-function addHitArea(p) {
-  addShape(p.el, {
-    class: "catchable",
-    geometry: `primitive: sphere; radius: ${p.length * CONFIG.hitAreaSize}; segmentsWidth: 8; segmentsHeight: 6`,
-    material: "visible: false",
-  });
 }

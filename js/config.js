@@ -13,9 +13,21 @@ const CONFIG = {
   maxHeight: 130,     // highest a plane flies, in meters
   skyDistance: 380,   // planes appear and disappear this far away, in meters
   planeSize: 1.0,     // 1 = normal size, 2 = twice as big
-  hitAreaSize: 0.8,   // size of the invisible "catch bubble" around each plane.
-                      // It is measured against the plane's length, so 0.8 makes
-                      // a bubble wider than the plane. Bigger = easier to catch.
+
+  // ---------- Binoculars ----------
+  binocularReach: 0.28,  // how close (in meters) both controllers must be to your head
+  binocularAim: 0.3,     // how straight ahead the controllers must point (0 = any way, 1 = exactly)
+  minZoom: 1,            // zoom when the binoculars open
+  maxZoom: 40,           // strongest zoom
+  zoomSpeed: 1.5,        // how fast the thumbstick zooms
+  lensSteadiness: 1,     // bigger = steadier at high zoom, but slower to follow your head
+  mouseAimSpeed: 0.003,  // computer only: how fast dragging turns the binoculars
+  lensResolution: 1024,  // how sharp the lens view is (bigger = sharper but slower)
+
+  // ---------- Photos ----------
+  frameSize: 0.5,        // size of the framing box compared to the lens (0.5 = half)
+  minFill: 0.35,         // the plane must fill at least this much of the box (zoom in!)
+  goodFraming: 0.70,     // this much of the plane must be inside the box (0.7 = 70%)
 
   // ---------- Cards ----------
   cardSeconds: 5,     // how long a new card floats in front of you

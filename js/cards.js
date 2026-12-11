@@ -1,7 +1,7 @@
 // ============================================================
-// CARDS: makes a collectible card for each caught plane, draws it,
-// and shows it floating in front of the player.
-// We draw the plane picture ourselves. No logos or photos.
+// CARDS: makes a collectible card for each plane you photograph,
+// draws it, and shows it floating in front of the player.
+// The picture is your own photo from the binoculars. No logos.
 // ============================================================
 
 const CARD_WIDTH = 512;    // card picture size, in pixels
@@ -12,8 +12,9 @@ const Cards = {
   texture: null,
   hideTimer: null,
 
-  // Turn a caught plane into a card with the fields from the spec.
-  makeCard(plane) {
+  // Turn a photographed plane into a card.
+  // capture = { framing (percent), points, coins }, photo = the photo canvas
+  makeCard(plane, capture, photo) {
     return {
       id: plane.id,
       tailNumber: plane.tailNumber,
@@ -22,7 +23,10 @@ const Cards = {
       airline: plane.airline,
       picture: plane.picture,
       stars: plane.stars,
-      points: plane.points,
+      points: capture.points,
+      coins: capture.coins,
+      framing: capture.framing,
+      photo: photo.toDataURL("image/jpeg", 0.85),   // saved with the card later
       position: { ...plane.position },
       source: plane.source,
       caughtAt: new Date().toISOString(),
@@ -31,9 +35,9 @@ const Cards = {
   },
 
   // Draw the card and pop it up in front of the player.
-  show(card) {
+  show(card, photo) {
     const cardEl = document.querySelector("#card-display");
-    this.drawCard(card);
+    this.drawCard(card, photo);
     this.attachPicture(cardEl);
     placeInFrontOfPlayer(cardEl, 1.1);
     cardEl.setAttribute("visible", true);
@@ -54,7 +58,7 @@ const Cards = {
     this.texture.needsUpdate = true;   // tell the headset the picture changed
   },
 
-  drawCard(card) {
+  drawCard(card, photo) {
     if (!this.canvas) {
       this.canvas = document.createElement("canvas");
       this.canvas.width = CARD_WIDTH;
@@ -65,7 +69,8 @@ const Cards = {
     ctx.clearRect(0, 0, CARD_WIDTH, CARD_HEIGHT);
     drawCardFrame(ctx, rarity.color);
     drawCardHeader(ctx, rarity.name, card.stars);
-    drawPictureBox(ctx, card.picture, 36, 120, CARD_WIDTH - 72, 250);
+    if (photo) drawPhotoBox(ctx, photo, 36, 120, CARD_WIDTH - 72, 250);
+    else drawPictureBox(ctx, card.picture, 36, 120, CARD_WIDTH - 72, 250);
     drawCardText(ctx, card);
   },
 };
@@ -142,10 +147,28 @@ function drawCardText(ctx, card) {
   ctx.fillText(card.airline, left, 476);
   ctx.font = "26px system-ui, sans-serif";
   ctx.fillText(card.aircraftType, left, 520);
-  ctx.fillText("Tail number: " + card.tailNumber, left, 560);
+  ctx.fillText("Tail number: " + card.tailNumber, left, 556);
+  ctx.fillText("Framing: " + card.framing + "%", left, 592);
   ctx.fillStyle = CONFIG.rarity[card.stars].color;
-  ctx.font = "bold 52px system-ui, sans-serif";
-  ctx.fillText("+" + card.points + " points", left, 650);
+  ctx.font = "bold 48px system-ui, sans-serif";
+  const coinText = card.coins > 0 ? "  +" + card.coins + " coin" : "";
+  ctx.fillText("+" + card.points + coinText, left, 666);
+}
+
+// Your photo, trimmed to fit the box with rounded corners.
+function drawPhotoBox(ctx, photo, x, y, w, h) {
+  // Cut the photo to the same shape as the box, keeping the middle.
+  const scale = Math.max(w / photo.width, h / photo.height);
+  const cropWidth = w / scale;
+  const cropHeight = h / scale;
+  const cropLeft = (photo.width - cropWidth) / 2;
+  const cropTop = (photo.height - cropHeight) / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 18);
+  ctx.clip();
+  ctx.drawImage(photo, cropLeft, cropTop, cropWidth, cropHeight, x, y, w, h);
+  ctx.restore();
 }
 
 // A sky-blue box with our own side-view drawing of the plane.

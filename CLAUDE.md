@@ -5,6 +5,8 @@
 - A beginner reads this code. Keep it simple, keep functions short, and comment in plain language.
 - The repository is public. Never add last names, photos, addresses, coordinates or other personal details. The first names on the score board and billboard were approved by the user on 2026-12-10; add no others without asking.
 - Every plane comes from a plane source object (`getPlanes()`, optional `markCaught(id)`). Pick the source in `choosePlaneSource()` in `js/game.js`. Do not make game code depend on a specific source.
-- A-Frame 1.8 raycasters only see meshes owned by the entity that has the `catchable` class, so the class goes on each plane's hit-area child, not on the plane root.
+- Binoculars render a second telephoto camera into a render target each frame while open (`js/binoculars.js`). Keep the lens out of that render, and keep the render target sRGB so photos read back with correct colors.
+- Entities with the `scenery` class can block the view of a plane when scoring a photo.
+- The local preview server caches files. Reload with fresh fetches (`fetch(url, {cache: 'reload'})`) after editing.
 - Target 72 frames per second on the Quest 3. Avoid real-time shadows; use the fake shadow circles in `js/world.js`.
 - Local preview: `python3 -m http.server 8000`, then http://localhost:8000.

@@ -16,20 +16,19 @@
   <script src="js/planes-sim.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/cards.js"></script>
+  <script src="js/framing.js"></script>
+  <script src="js/binoculars.js"></script>
   <script src="js/game.js"></script>
 </head>
 <body>
   <!--
     The whole game lives inside <a-scene>.
-    cursor + raycaster let a mouse click catch planes on a computer.
     fog makes faraway things fade softly into the sky.
   -->
   <a-scene
     sky-spy-game
     renderer="antialias: true; foveationLevel: 1"
     fog="type: linear; color: #d3e8f6; near: 220; far: 950"
-    cursor="rayOrigin: mouse; fuse: false"
-    raycaster="objects: .catchable; far: 1500"
     loading-screen="dotsColor: #ffffff; backgroundColor: #3f9be8">
 
     <!-- ===== Light: soft sky light plus sunshine ===== -->
@@ -50,13 +49,13 @@
              rotation="-90 0 0" position="0 0.03 -45" material="roughness: 1"></a-plane>
 
     <!-- ===== Airfield walls (a big square around everything) ===== -->
-    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 -160"></a-box>
-    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 160"></a-box>
-    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="-160 7 0"></a-box>
-    <a-box painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="160 7 0"></a-box>
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 -160"></a-box>
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="320" height="14" depth="2" position="0 7 160"></a-box>
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="-160 7 0"></a-box>
+    <a-box class="scenery" painted="pattern: darkConcrete; repeat: 40 2" width="2" height="14" depth="320" position="160 7 0"></a-box>
 
     <!-- ===== Giant billboard on the far wall, straight ahead ===== -->
-    <a-entity id="billboard" position="10 0 -157">
+    <a-entity class="scenery" id="billboard" position="10 0 -157">
       <!-- The dark backing sits 1 meter behind the picture. Closer than that,
            the two flicker when seen from far away. -->
       <a-box color="#7d858c" width="1.2" height="12" depth="0.6" position="-18 6 -1.4"></a-box>
@@ -67,14 +66,14 @@
     </a-entity>
 
     <!-- ===== Hangar with a big door ===== -->
-    <a-entity id="hangar" position="-70 0 -105">
+    <a-entity class="scenery" id="hangar" position="-70 0 -105">
       <a-box painted="pattern: concrete; repeat: 5 4" width="40" height="28" depth="30" position="0 14 0"></a-box>
       <a-box color="#59626a" width="24" height="18" depth="1" position="0 9 15.2"></a-box>
       <a-box painted="pattern: hazard; repeat: 6 1" width="24" height="1.6" depth="1.2" position="0 18.8 15.3"></a-box>
     </a-entity>
 
     <!-- ===== Control tower ===== -->
-    <a-entity id="tower" position="60 0 -95">
+    <a-entity class="scenery" id="tower" position="60 0 -95">
       <a-box painted="pattern: concrete; repeat: 2 1" width="16" height="6" depth="12" position="0 3 0"></a-box>
       <a-cylinder painted="pattern: concrete; repeat: 3 4" radius="3" height="30" position="0 15 0" segments-radial="12"></a-cylinder>
       <a-cylinder color="#f2f4f5" radius="6.6" height="1.6" position="0 29.2 0" segments-radial="8"></a-cylinder>
@@ -98,6 +97,7 @@
     <a-entity tree position="-80 0 45"></a-entity>
 
     <!-- ===== City towers outside the walls ===== -->
+    <!-- Things with class="scenery" can block your view of a plane. -->
     <a-entity city></a-entity>
 
     <!-- ===== Score board next to the player ===== -->
@@ -108,8 +108,8 @@
       <a-box position="0 2.33 0.05" width="2.5" height="0.12" depth="0.6" rotation="15 0 0" color="#34b6e4"></a-box>
       <a-text value="Wesley's Sky Spy" position="0 2.05 0.06" align="center" color="#1c64cf" width="3.6"></a-text>
       <a-text id="score-text" value="" position="0 1.7 0.06" align="center" color="#17212b" width="2.6"></a-text>
-      <a-text value="Point at a plane and pull the trigger to catch it!" position="0 1.27 0.06"
-              align="center" color="#4a5866" width="1.8" wrap-count="34"></a-text>
+      <a-text value="Hold both controllers up to your eyes like binoculars. Push the thumbstick to zoom. Pull the trigger when the box turns green!"
+              position="0 1.3 0.06" align="center" color="#4a5866" width="1.9" wrap-count="44"></a-text>
     </a-entity>
 
     <!-- ===== Planes fly inside here ===== -->
@@ -122,11 +122,10 @@
 
     <!-- ===== The player. They stand still, so nobody gets motion sick. ===== -->
     <a-entity id="player">
-      <a-entity id="head" camera look-controls position="0 1.6 0"></a-entity>
-      <a-entity id="left-hand" laser-controls="hand: left"
-                raycaster="objects: .catchable; far: 1500; lineColor: #ffd84d; lineOpacity: 0.8"></a-entity>
-      <a-entity id="right-hand" laser-controls="hand: right"
-                raycaster="objects: .catchable; far: 1500; lineColor: #ffd84d; lineOpacity: 0.8"></a-entity>
+      <!-- binoculars: hold both controllers up to your eyes to look through them -->
+      <a-entity id="head" camera look-controls binoculars position="0 1.6 0"></a-entity>
+      <a-entity id="left-hand" meta-touch-controls="hand: left"></a-entity>
+      <a-entity id="right-hand" meta-touch-controls="hand: right"></a-entity>
     </a-entity>
   </a-scene>
 </body>

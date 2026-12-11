@@ -1,5 +1,5 @@
 // ============================================================
-// THE GAME: puts planes in the sky, moves them, and catches them.
+// THE GAME: puts planes in the sky, moves them, and scores photos.
 // ============================================================
 
 // Which plane source to use. Later we can switch to a live source here.
@@ -37,17 +37,24 @@ AFRAME.registerComponent("flying-plane", {
   },
 });
 
+// Colors for the notes shown in the binoculars.
+const GOOD_NEWS_COLOR = READY_COLOR;   // the same green as a ready frame
+const BAD_NEWS_COLOR = "#ffb347";
+const PERFECT_FRAMING = 0.995;         // 99.5% or more inside the box counts as perfect
+
 // ---------- sky-spy-game: the main game, attached to the scene ----------
 AFRAME.registerComponent("sky-spy-game", {
   init() {
     this.planeSource = choosePlaneSource();
     this.planeEls = {};          // planes in the sky, found by id
-    this.caughtIds = new Set();  // planes already caught, so they do not come back
+    this.framing = null;         // the best-framed plane in the binoculars right now
+    this.pendingCard = null;     // a new card waiting for the binoculars to come down
     this.score = 0;
-    this.planesCaught = 0;
+    this.photos = 0;
+    this.coins = 0;
     this.planeLayer = document.querySelector("#planes");
-    // The laser (or mouse) sends "mousedown" to whatever it points at.
-    this.planeLayer.addEventListener("mousedown", (event) => this.tryToCatch(event));
+    this.el.addEventListener("binocular-snap", (event) => this.takePicture(event.detail.handEl));
+    this.el.addEventListener("binoculars-closed", () => this.showPendingCard());
     window.addEventListener("pointerdown", () => Effects.unlockSound());
     this.el.addEventListener("enter-vr", () => Effects.unlockSound());
     this.showScore();
@@ -58,6 +65,24 @@ AFRAME.registerComponent("sky-spy-game", {
   remove() {
     clearInterval(this.syncTimer);
   },
+
+  getBinoculars() {
+    return document.querySelector("#head").components.binoculars;
+  },
+
+  // Every frame while the binoculars are up: find the best-framed plane.
+  tick() {
+    const binoculars = this.getBinoculars();
+    if (!binoculars || !binoculars.isOpen) {
+      this.framing = null;
+      return;
+    }
+    this.framing = findBestFraming(Object.values(this.planeEls), binoculars.telephoto);
+    if (this.framing) this.framing.blocked = isViewBlocked(this.framing.planeEl, binoculars.telephoto);
+    binoculars.setFraming(this.framing);
+  },
+
+  // ---------- Planes from the plane source ----------
 
   // Ask the plane source what is flying, then add, update or remove planes.
   async syncWithSource() {
@@ -79,7 +104,6 @@ AFRAME.registerComponent("sky-spy-game", {
   placePlanes(planes) {
     const stillFlying = new Set();
     for (const plane of planes) {
-      if (this.caughtIds.has(plane.id)) continue;
       stillFlying.add(plane.id);
       if (this.planeEls[plane.id]) this.updatePlane(plane);
       else this.addPlane(plane);
@@ -104,48 +128,62 @@ AFRAME.registerComponent("sky-spy-game", {
   },
 
   removePlane(id) {
-    const planeEl = this.planeEls[id];
+    this.planeEls[id].remove();
     delete this.planeEls[id];
-    if (planeEl && !planeEl.dataset.caught) planeEl.remove();
   },
 
-  tryToCatch(event) {
-    const planeEl = event.target.closest("[flying-plane]");
-    if (!planeEl || planeEl.dataset.caught) return;   // missed, or already caught
-    const plane = planeEl.planeData;
-    planeEl.dataset.caught = "yes";
-    event.target.classList.remove("catchable");   // the lasers stop seeing it
-    this.caughtIds.add(plane.id);
-    if (this.planeSource.markCaught) this.planeSource.markCaught(plane.id);
+  // ---------- Taking photos ----------
 
-    const card = Cards.makeCard(plane);
-    this.addPoints(card.points);
-    this.celebrate(plane, planeEl, event.detail && event.detail.cursorEl);
-    Cards.show(card);
-    this.shrinkAway(planeEl);
-  },
-
-  celebrate(plane, planeEl, handEl) {
+  takePicture(handEl) {
+    const binoculars = this.getBinoculars();
     Effects.unlockSound();
+    Effects.playShutter();
+    const verdict = judgeFraming(this.framing);
+    if (!verdict.ready) {
+      binoculars.showMessage(verdict.text, BAD_NEWS_COLOR, false);
+      Effects.playMiss();
+      return;
+    }
+    const planeEl = this.framing.planeEl;
+    if (planeEl.dataset.photographed) {
+      binoculars.showMessage("You already got this one!", BAD_NEWS_COLOR, false);
+      return;
+    }
+    planeEl.dataset.photographed = "yes";   // one photo per plane flying by
+    const photo = takePhoto(this.el.renderer, binoculars.renderTarget);
+    this.rewardPhoto(planeEl, this.framing.inside, photo, handEl || binoculars.rightHand);
+  },
+
+  // Points depend on rarity and framing. A perfect frame also wins a coin.
+  rewardPhoto(planeEl, inside, photo, handEl) {
+    const plane = planeEl.planeData;
+    const perfect = inside >= PERFECT_FRAMING;
+    const capture = {
+      framing: Math.floor(inside * 100),
+      points: Math.round(plane.points * inside),
+      coins: perfect ? 1 : 0,
+    };
+    this.score += capture.points;
+    this.photos += 1;
+    this.coins += capture.coins;
+    this.showScore();
+    const text = perfect ? `PERFECT! +${capture.points} and a coin` : `Great shot! +${capture.points}`;
+    this.getBinoculars().showMessage(text, GOOD_NEWS_COLOR, true);
     Effects.playCatchSound(plane.stars);
     Effects.vibrate(handEl, plane.stars);
     Effects.burst(planeEl.object3D.position, CONFIG.rarity[plane.stars].color);
+    this.pendingCard = { card: Cards.makeCard(plane, capture, photo), photo: photo };
   },
 
-  // The caught plane spins down to nothing, then disappears.
-  shrinkAway(planeEl) {
-    planeEl.setAttribute("animation__caught", "property: scale; to: 0.01 0.01 0.01; dur: 600; easing: easeInBack");
-    planeEl.addEventListener("animationcomplete__caught", () => planeEl.remove());
-  },
-
-  addPoints(points) {
-    this.score += points;
-    this.planesCaught += 1;
-    this.showScore();
+  // The card shows up once the binoculars come down, so you can see it.
+  showPendingCard() {
+    if (!this.pendingCard) return;
+    Cards.show(this.pendingCard.card, this.pendingCard.photo);
+    this.pendingCard = null;
   },
 
   showScore() {
     document.querySelector("#score-text").setAttribute("value",
-      `Score: ${this.score}\nPlanes caught: ${this.planesCaught}`);
+      `Score: ${this.score}\nPhotos: ${this.photos}   Coins: ${this.coins}`);
   },
 });

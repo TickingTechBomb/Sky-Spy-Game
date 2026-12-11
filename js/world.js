@@ -200,6 +200,7 @@ AFRAME.registerComponent("tree", {
     color: { default: "#5d8a2a" },
   },
   init() {
+    this.el.classList.add("scenery");   // trees can block your view of a plane
     const h = this.data.height;
     addShape(this.el, {
       geometry: `primitive: cylinder; radius: ${h * 0.025}; height: ${h * 0.6}; segmentsRadial: 6`,
@@ -228,6 +229,7 @@ AFRAME.registerComponent("city", {
     wallClearance: { default: 170 },  // no buildings inside this square (the walls are at 160)
   },
   init() {
+    this.el.classList.add("scenery");   // buildings can block your view of a plane
     const random = makeSeededRandom(7);
     let built = 0;
     while (built < this.data.count) {

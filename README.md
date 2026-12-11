@@ -1,6 +1,6 @@
 # Sky Spy
 
-A VR plane-spotting game for the Meta Quest 3. You stand on an airfield, planes fly overhead, and you point a controller and pull the trigger to catch them. Each catch earns a collectible card.
+A VR plane-spotting game for the Meta Quest 3. You stand on an airfield, planes fly overhead, and you raise your controllers like binoculars to zoom in and photograph them. Each good photo earns points and a collectible card.
 
 It is plain HTML and JavaScript with [A-Frame](https://aframe.io). There is no build step.
 
@@ -8,7 +8,13 @@ It is plain HTML and JavaScript with [A-Frame](https://aframe.io). There is no b
 
 - **Online:** https://tickingtechbomb.github.io/Sky-Spy-Game/
 - **On the Quest 3:** open that link in the Meta Quest Browser and press the VR goggles button.
-- **On a computer:** drag with the mouse to look around. Click a plane to catch it.
+  - Hold both controllers up to your eyes to open the binoculars.
+  - Push the right thumbstick up to zoom in and down to zoom out.
+  - Pull a trigger when the framing box turns green to take a photo.
+  - Lower your hands to see your new card.
+- **On a computer:** drag with the mouse to look around.
+  - Right-click (or press B) to open or close the binoculars.
+  - Scroll to zoom, drag to aim, and click to take a photo.
 
 ## Run it on your computer
 
@@ -35,7 +41,7 @@ WebXR only works on HTTPS pages or on `localhost`. The easiest way is to publish
 
 ## Change the game
 
-Open `js/config.js`. It has plane speed, how many planes fly, plane sizes, colors, points and rarity odds. Save, then reload the page.
+Open `js/config.js`. It has plane speed, how many planes fly, plane sizes, binocular zoom and steadiness, framing rules, colors, points and rarity odds. Save, then reload the page.
 
 ## Files
 
@@ -44,11 +50,13 @@ Open `js/config.js`. It has plane speed, how many planes fly, plane sizes, color
 | `index.html` | The 3D scene: sky, ground, runway, tower, score board, player |
 | `js/config.js` | Settings you can change |
 | `js/planes-sim.js` | The pretend plane source |
-| `js/game.js` | Puts planes in the sky, moves them and catches them |
-| `js/cards.js` | Makes and draws the collectible cards |
+| `js/game.js` | Puts planes in the sky, moves them and scores photos |
+| `js/cards.js` | Makes and draws the collectible cards with your photo |
 | `js/plane-model.js` | Builds each plane out of simple shapes |
 | `js/world.js` | Paints the sky, grass and concrete, and builds trees and the city |
-| `js/effects.js` | Catch sound, controller buzz and sparkle |
+| `js/binoculars.js` | The binoculars: hand gesture, zoomed lens view, zoom and the framing box |
+| `js/framing.js` | How well a plane is framed, blocked views, and turning the lens view into a photo |
+| `js/effects.js` | Camera sounds, controller buzz and sparkle |
 | `js/billboard.js` | Draws the big corndog billboard on the far wall |
 | `docs/SPEC.md` | The build plan, milestone by milestone |
 

@@ -31,6 +31,28 @@ const Effects = {
     }
   },
 
+  // A quick "click" like a camera shutter, made from a burst of noise.
+  playShutter() {
+    if (!this.audio) return;
+    const length = Math.floor(this.audio.sampleRate * 0.08);
+    const sound = this.audio.createBuffer(1, length, this.audio.sampleRate);
+    const samples = sound.getChannelData(0);
+    for (let i = 0; i < length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / length);
+    const player = this.audio.createBufferSource();
+    const volume = this.audio.createGain();
+    player.buffer = sound;
+    volume.gain.value = 0.3;
+    player.connect(volume).connect(this.audio.destination);
+    player.start();
+  },
+
+  // Two low notes going down: "not quite!"
+  playMiss() {
+    if (!this.audio) return;
+    this.playNote(330, 0, 0.18);
+    this.playNote(247, 0.12, 0.25);
+  },
+
   playNote(frequency, delaySeconds, lengthSeconds) {
     const start = this.audio.currentTime + delaySeconds;
     const tone = this.audio.createOscillator();
