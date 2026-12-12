@@ -68,7 +68,7 @@
       <p id="location-status" class="small"></p>
       <button id="save-location">Save</button>
       <button id="pretend-planes">Pretend planes only</button>
-      <p class="small">Press AR to see planes over your real room. The first time, you set north: hold a trigger and sweep the dome until N points north (a phone compass helps), then press A. Press the left thumbstick to set it again (C on a keyboard).</p>
+      <p class="small">Press the AR button (bottom right, left of the VR button) to see planes over your real room. VR shows the pretend airfield instead. The first time, you set north: hold a trigger and sweep the dome until N points north (a phone compass helps), then press A. Press the left thumbstick to set it again (C on a keyboard).</p>
       <p class="small">Real plane data from adsb.lol (Open Database License). Routes and aircraft details from adsbdb.com.</p>
     </div>
   </div>
@@ -83,7 +83,7 @@
   <a-scene
     sky-spy-game
     sky-controls
-    xr-mode-ui="enterAREnabled: true; enterVREnabled: true"
+    xr-mode-ui="XRMode: xr; enterAREnabled: true; enterVREnabled: true"
     renderer="antialias: true; foveationLevel: 1"
     fog="type: linear; color: #d3e8f6; near: 220; far: 950"
     loading-screen="dotsColor: #ffffff; backgroundColor: #3f9be8">

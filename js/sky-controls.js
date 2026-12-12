@@ -190,7 +190,10 @@ AFRAME.registerComponent("sky-controls", {
   presetName() {
     const level = this.dome().level;
     const match = SKY_PRESETS.find((preset) => Math.abs(preset.level - level) < 0.02);
-    return match ? match.name : `Sky ${Math.round(level * 100)}%`;
+    if (!match) return `Sky ${Math.round(level * 100)}%`;
+    // VR has no passthrough: level 0 shows the pretend airfield instead of your room.
+    if (match.level === 0 && !this.el.is("ar-mode")) return "Day world (use AR to see your room)";
+    return match.name;
   },
 
   // ---------- Every frame ----------
