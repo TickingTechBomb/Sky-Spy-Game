@@ -1,4 +1,40 @@
-# Sky Spy: build spec (version 3)
+# Sky Spy: build spec (version 4, Sky Dome prototype)
+
+**Version 4 (December 2026, branch `sky-dome`) follows `docs/SKY-DOME-HANDOFF.md`.** Read it first. The native Unity store app is on hold until this WebXR prototype proves the idea. Version 3 (below) is the starting point.
+
+## How the handoff fits the existing work
+
+We keep the existing stack: A-Frame 1.8.0 (Three.js underneath), plain JavaScript, no build step. It already supports `immersive-ar` passthrough, controllers and HTTPS testing on GitHub Pages, so the handoff's "keep a viable stack" rule applies. The Cloudflare Worker stays as the backend.
+
+| Handoff piece | Existing work | Plan |
+|---|---|---|
+| ENU conversion, bearing | `js/sky-math.js` | Keep. Add tests for signs and yaw. |
+| Calibration yaw | `northTurn` in `js/location.js`, set by facing north | Keep the number and its sign. Replace "face north and press" with the drag dome (Milestone 0). |
+| Dead reckoning | `js/planes-live.js` moves planes from speed, track and climb | Keep. Add smooth blending at each refresh (Milestone 2). |
+| Backend tile cache | `worker/plane-proxy.js`, 15 s cache on a 1 km grid, passcode | Keep. Move to 30 s, coarser shared tiles, add attribution and timestamps (Milestone 2). |
+| Selection and detail panel | `js/pointer.js`, `js/info-panel.js` | Keep. Restyle for glyphs (Milestone 1). |
+| Glyphs, labels, blue and grey paths | Low-poly drawn planes | Replace with luminous glyphs (Milestone 1). Plane models stay for the binoculars. |
+| Manual location | Latitude and longitude boxes | Keep. Add airport code and city search (Milestone 3). |
+| Virtual airfield | `js/world.js` | Hidden in AR. Still shown in desktop and VR preview. |
+| Binoculars | `js/binoculars.js` | Not in the handoff. Kept as is. |
+
+Conflicts to settle later:
+- Milestone 4 asks for basic analytics; version 3 ruled out analytics. Decide before Milestone 4.
+- The handoff makes Flightradar24 a poor primary feed and suggests Radixwave for a paid launch. This replaces the Flightradar24 plan in Milestone 8 below.
+- Tests: the handoff wants unit tests. We run them with Node's built-in test runner (`node --test tests/*.test.js`), so there is still no build step.
+
+## Milestone 0: calibration dome (version 4)
+- An AR button enters `immersive-ar` with passthrough. The airfield hides; planes and the dome stay.
+- A sky dome around the player: bold N-S and E-W arcs overhead, lines every 15 degrees, rings at 15, 30, 45 and 60 degrees up, and N, NE, E, SE, S, SW, W, NW labels.
+- **Calibrate:** press the left thumbstick (C on a keyboard). Hold a trigger and sweep sideways to turn the dome (mouse drag on a computer). Flick the left thumbstick sideways for 1 degree, the right one for 5 degrees (arrow keys, Shift for 5). Press A (Enter) for "North is set."
+- **Reality to Sky:** push the left thumbstick up or down to fade from passthrough to a night sky. X (keys 1, 2, 3) steps through Passthrough, X-ray and Night. B (P) returns to full passthrough at once.
+- A frame-rate readout on the left hand while `CONFIG.showFrameRate` is on.
+- The north setting and sky level are saved on this device.
+- **Done when:** on Quest 3 indoors, we can enter AR, drag north into place in under 30 seconds, fade the room into the night dome, leave and re-enter AR without broken state, and hold a steady frame rate.
+
+---
+
+# Version 3 (kept for reference)
 
 Version 3 turns Sky Spy into a live plane viewer (see below). We build one milestone at a time and test each one on the headset.
 

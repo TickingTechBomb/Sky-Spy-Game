@@ -209,12 +209,12 @@ AFRAME.registerComponent("binoculars", {
   // ---------- Computer controls ----------
 
   toggleMouseBinoculars() {
-    if (this.el.sceneEl.is("vr-mode")) return;   // in VR, use the Y button
+    if (inHeadset(this.el.sceneEl)) return;   // in VR, use the Y button
     this.setOpen(!this.isOpen);
   },
 
   dragToAim(event) {
-    if (!this.isOpen || this.el.sceneEl.is("vr-mode") || !(event.buttons & 1)) return;
+    if (!this.isOpen || inHeadset(this.el.sceneEl) || !(event.buttons & 1)) return;
     const look = this.el.components["look-controls"];
     const turn = CONFIG.mouseAimSpeed / this.zoom;
     look.yawObject.rotation.y -= event.movementX * turn;

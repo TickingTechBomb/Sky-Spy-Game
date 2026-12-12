@@ -97,6 +97,15 @@ const CONFIG = {
   unknownTypeStars: 2,
   maxLivePlanes: 12,    // show only the closest real planes, to keep the headset smooth  // stars for real plane types that are not in the list above
 
+  // ---------- Sky dome and Reality to Sky (see js/sky-dome.js) ----------
+  domeRadius: 450,          // meters. Must be bigger than skyDomeRadius so planes sit inside it
+  nightSkyColor: "#071533", // the dark blue of the night sky
+  gridColor: "#7fd3ff",     // compass lines and letters
+  xraySkyLevel: 0.55,       // how much sky the "X-ray" setting shows (0 = room, 1 = night)
+  skyFadeSpeed: 0.6,        // how fast the thumbstick fades the sky (share per second)
+  starCount: 700,           // pretend stars at night
+  showFrameRate: true,      // show frames per second above the left controller (for testing)
+
   // ---------- Advanced ----------
   syncSeconds: 1,     // how often the game asks the plane source for planes
 };

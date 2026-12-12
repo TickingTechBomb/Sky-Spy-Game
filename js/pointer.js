@@ -49,6 +49,11 @@ function wasAClick(mouseDownAt, event) {
   return moved < CLICK_WIGGLE_PIXELS;
 }
 
+// True in the headset, in VR or AR. A-Frame marks AR with "ar-mode", not "vr-mode".
+function inHeadset(sceneEl) {
+  return sceneEl.is("vr-mode") || sceneEl.is("ar-mode");
+}
+
 // Are the binoculars up? Then they handle picking, not the pointers.
 function binocularsAreOpen() {
   const binoculars = document.querySelector("#head").components.binoculars;
@@ -85,7 +90,7 @@ AFRAME.registerComponent("plane-pointer", {
 
   tick() {
     this.hideBuiltInLaser();
-    const ready = this.el.sceneEl.is("vr-mode") && this.readRay() && !binocularsAreOpen();
+    const ready = inHeadset(this.el.sceneEl) && this.readRay() && !binocularsAreOpen();
     this.laser.visible = ready;
     const aimedEl = ready ? findAimedPlane(this.origin, this.direction, CONFIG.snapDegrees) : null;
     if (aimedEl !== this.aimedEl) this.changeAim(aimedEl);
@@ -126,6 +131,7 @@ AFRAME.registerComponent("plane-pointer", {
   // Trigger: show this plane's info, or close the info if we point at empty sky.
   pick() {
     if (binocularsAreOpen()) return;   // the binoculars handle the trigger themselves
+    if (skyIsCalibrating()) return;    // the trigger turns the dome while setting north
     Effects.unlockSound();
     if (this.aimedEl) {
       this.el.sceneEl.emit("plane-picked", { planeEl: this.aimedEl, handEl: this.el });
@@ -153,7 +159,7 @@ AFRAME.registerComponent("screen-pointer", {
   },
 
   tick() {
-    const ready = !this.el.sceneEl.is("vr-mode") && !binocularsAreOpen();
+    const ready = !inHeadset(this.el.sceneEl) && !binocularsAreOpen();
     let aimedEl = null;
     if (ready) {
       const camera = this.el.getObject3D("camera");
@@ -170,7 +176,7 @@ AFRAME.registerComponent("screen-pointer", {
   // A click (not a drag) picks the plane in the middle of the screen.
   clickToPick(event) {
     if (event.target.tagName !== "CANVAS" || !wasAClick(this.mouseDownAt, event)) return;
-    if (binocularsAreOpen()) return;
+    if (binocularsAreOpen() || skyIsCalibrating()) return;
     if (this.aimedEl) this.el.sceneEl.emit("plane-picked", { planeEl: this.aimedEl, handEl: null });
     else this.el.sceneEl.emit("info-close");
   },

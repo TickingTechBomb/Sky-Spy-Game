@@ -10,11 +10,24 @@
 
 const LOCATION_KEY = "skySpy.location";
 const PASSCODE_KEY = "skySpy.passcode";
+const NORTH_KEY = "skySpy.northTurn";   // north is saved on its own, so it works without a location
 const PASSCODE_HEADER = "X-Sky-Spy-Passcode";   // must match the plane proxy
 const FIND_ME_TIMEOUT_MS = 15000;   // give up looking after 15 seconds
 
+// A number saved on this device, or null if there is none.
+function readNumber(key) {
+  try {
+    const text = localStorage.getItem(key);
+    const value = Number(text);
+    return text !== null && Number.isFinite(value) ? value : null;
+  } catch (error) {
+    console.warn("Could not read " + key + ":", error);
+    return null;
+  }
+}
+
 const PlayerLocation = {
-  // Gives back { lat, lon, groundMeters, northTurn } or null if not set.
+  // Gives back { lat, lon, groundMeters } or null if not set.
   get() {
     try {
       const saved = JSON.parse(localStorage.getItem(LOCATION_KEY));
@@ -35,19 +48,27 @@ const PlayerLocation = {
     }
   },
 
-  // Which way is north, in degrees. 0 if no location is saved yet.
+  // Which way is north, in degrees (the dome's turn). 0 until it is set.
+  // Older versions kept it inside the saved location, so we look there too.
   northTurn() {
+    const saved = readNumber(NORTH_KEY);
+    if (saved !== null) return saved;
     const place = this.get();
-    if (!place) return 0;
-    return place.northTurn || 0;
+    return (place && place.northTurn) || 0;
   },
 
-  // Remember which way is north (the way the player was facing).
-  saveNorthTurn(degrees) {
+  // True once north has been set on this device.
+  hasNorth() {
     const place = this.get();
-    if (!place) return;
-    place.northTurn = degrees;
-    this.save(place);
+    return readNumber(NORTH_KEY) !== null || Boolean(place && Number.isFinite(place.northTurn));
+  },
+
+  saveNorthTurn(degrees) {
+    try {
+      localStorage.setItem(NORTH_KEY, String(degrees));
+    } catch (error) {
+      console.warn("Could not save the north setting:", error);
+    }
   },
 };
 
@@ -90,6 +111,10 @@ const LocationScreen = {
     document.querySelector("#change-location").addEventListener("click", () => this.show());
     const place = PlayerLocation.get();
     if (place) this.fillIn(place);
+    // Older versions saved north inside the location. Move it to its own spot once.
+    if (place && Number.isFinite(place.northTurn) && readNumber(NORTH_KEY) === null) {
+      PlayerLocation.saveNorthTurn(place.northTurn);
+    }
     document.querySelector("#passcode-input").value = Passcode.get();
     // First visit: ask where we are and for the passcode.
     if (CONFIG.liveDataUrl && (!place || !Passcode.get())) this.show();
@@ -145,9 +170,8 @@ const LocationScreen = {
       this.status.textContent = "Latitude goes from -90 to 90, and longitude from -180 to 180.";
       return;
     }
-    const northTurn = PlayerLocation.northTurn();   // keep the old north setting
     const passcode = document.querySelector("#passcode-input").value.trim();
-    const saved = PlayerLocation.save({ lat, lon, groundMeters, northTurn }) && Passcode.save(passcode);
+    const saved = PlayerLocation.save({ lat, lon, groundMeters }) && Passcode.save(passcode);
     if (!saved) {
       this.status.textContent = "This browser would not save it, so real planes cannot start.";
       return;
@@ -157,34 +181,3 @@ const LocationScreen = {
 };
 
 document.addEventListener("DOMContentLoaded", () => LocationScreen.init());
-
-// ---------- compass: set which way is north ----------
-// Face real north (a phone compass helps), then press down on the left
-// thumbstick. On a computer, press N.
-AFRAME.registerComponent("compass", {
-  init() {
-    document.querySelector("#left-hand").addEventListener("thumbstickdown", () => this.setNorth());
-    window.addEventListener("keydown", (event) => {
-      if (event.key === "n" || event.key === "N") this.setNorth();
-    });
-    this.showNorth();
-  },
-
-  setNorth() {
-    if (!PlayerLocation.get()) return;   // no real location, so north does not matter
-    const camera = this.el.sceneEl.camera;
-    const facing = new THREE.Vector3();
-    camera.getWorldDirection(facing);
-    const degrees = Math.atan2(-facing.x, -facing.z) * 180 / Math.PI;
-    PlayerLocation.saveNorthTurn(degrees);
-    this.showNorth();
-    this.el.sceneEl.emit("north-changed");
-  },
-
-  // Turn the "N" arrow on the ground to point north.
-  showNorth() {
-    const place = PlayerLocation.get();
-    this.el.object3D.visible = Boolean(place);
-    this.el.object3D.rotation.y = toRadians(PlayerLocation.northTurn());
-  },
-});

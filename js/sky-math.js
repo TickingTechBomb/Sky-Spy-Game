@@ -67,6 +67,34 @@ function toGameWorld(enu, northTurnDegrees) {
   };
 }
 
+// Keep an angle between -180 and 180 degrees, so turning never piles up.
+function wrapDegrees(degrees) {
+  return ((((degrees + 180) % 360) + 360) % 360) - 180;
+}
+
+// Compass bearing of an east/north/up spot: 0 = north, 90 = east.
+function compassBearing(enu) {
+  return (toDegrees(Math.atan2(enu.east, enu.north)) + 360) % 360;
+}
+
+// Where a game-world spot looks, in compass-style degrees:
+// 0 = straight ahead when the game starts (-z), 90 = to the right (+x).
+// With a north setting, gameBearing = compassBearing - northTurn.
+function gameBearing(world) {
+  return (toDegrees(Math.atan2(world.x, -world.z)) + 360) % 360;
+}
+
+// Which way a direction points around the up axis, the way A-Frame turns
+// things: 0 = straight ahead (-z), positive = turned left. This is the same
+// kind of angle as the north setting.
+function turnOfDirection(direction) {
+  return toDegrees(Math.atan2(-direction.x, -direction.z));
+}
+
+function toDegrees(radians) {
+  return radians * 180 / Math.PI;
+}
+
 // Real planes can be 40 km away. We keep each plane in its true direction,
 // but bring far planes in to the sky dome and shrink them by the same amount,
 // so they look the right size. Gives back { position, shrink }.

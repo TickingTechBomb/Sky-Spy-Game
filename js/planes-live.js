@@ -86,7 +86,7 @@ const LivePlaneSource = (function () {
   // Where the plane goes in our game sky, how it moves, and which way its nose points.
   function placeInGameSky(raw, place, now) {
     const { now: enu, move } = whereIsItNow(raw, place, now);
-    const northTurn = place.northTurn || 0;
+    const northTurn = PlayerLocation.northTurn();
     const world = toGameWorld(enu, northTurn);
     const sky = placeOnSkyDome(world);
     // Where it will be in one second, so the game can glide it along.

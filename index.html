@@ -21,6 +21,8 @@
   <script src="js/pointer.js"></script>
   <script src="js/info-panel.js"></script>
   <script src="js/binoculars.js"></script>
+  <script src="js/sky-dome.js"></script>
+  <script src="js/sky-controls.js"></script>
   <script src="js/game.js"></script>
   <style>
     /* The "where are you?" screen, shown before you enter VR */
@@ -36,6 +38,12 @@
     #location-panel .small { font-size: 13px; opacity: 0.85; }
     #change-location { position: fixed; left: 12px; bottom: 12px; z-index: 5; }
     /* On a computer, the middle of the screen is the pointer */
+    /* On a computer, the help and status text sits in the corner */
+    #hud {
+      position: fixed; right: 12px; bottom: 64px; z-index: 5; max-width: 46ch; white-space: pre-line;
+      padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.55); color: #e8f6ff;
+      font: 13px/1.4 sans-serif; pointer-events: none;
+    }
     #crosshair {
       position: fixed; left: 50%; top: 50%; width: 18px; height: 18px; margin: -11px 0 0 -11px;
       border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; z-index: 4; pointer-events: none;
@@ -60,12 +68,13 @@
       <p id="location-status" class="small"></p>
       <button id="save-location">Save</button>
       <button id="pretend-planes">Pretend planes only</button>
-      <p class="small">After you enter VR, face north and press down on the left thumbstick (N on a keyboard) to line up the sky.</p>
+      <p class="small">Press AR to see planes over your real room. The first time, you set north: hold a trigger and sweep the dome until N points north (a phone compass helps), then press A. Press the left thumbstick to set it again (C on a keyboard).</p>
       <p class="small">Real plane data from adsb.lol (Open Database License). Routes and aircraft details from adsbdb.com.</p>
     </div>
   </div>
   <button id="change-location">Change location</button>
   <div id="crosshair"></div>
+  <div id="hud"></div>
 
   <!--
     The whole game lives inside <a-scene>.
@@ -73,6 +82,8 @@
   -->
   <a-scene
     sky-spy-game
+    sky-controls
+    xr-mode-ui="enterAREnabled: true; enterVREnabled: true"
     renderer="antialias: true; foveationLevel: 1"
     fog="type: linear; color: #d3e8f6; near: 220; far: 950"
     loading-screen="dotsColor: #ffffff; backgroundColor: #3f9be8">
@@ -81,32 +92,39 @@
     <a-entity light="type: hemisphere; color: #e3f2ff; groundColor: #6f9a3e; intensity: 1.4"></a-entity>
     <a-entity light="type: directional; color: #fff4dc; intensity: 2" position="-0.6 1 0.5"></a-entity>
 
-    <!-- ===== Sky and ground ===== -->
-    <a-sky painted="pattern: sky" radius="1200" material="fog: false"></a-sky>
-    <a-plane painted="pattern: grass; repeat: 300 300" width="1800" height="1800"
-             rotation="-90 0 0" material="roughness: 1"></a-plane>
+    <!-- ===== The pretend airfield. It hides in AR (you see your real room)
+         and when the sky is dark. ===== -->
+    <a-entity id="airfield">
+      <!-- ===== Sky and ground ===== -->
+      <a-sky painted="pattern: sky" radius="1200" material="fog: false"></a-sky>
+      <a-plane painted="pattern: grass; repeat: 300 300" width="1800" height="1800"
+               rotation="-90 0 0" material="roughness: 1"></a-plane>
 
-    <!-- ===== Where the player stands, the path and the runway ===== -->
-    <a-plane painted="pattern: tiles; repeat: 4 4" width="10" height="10"
-             rotation="-90 0 0" position="0 0.02 0" material="roughness: 1"></a-plane>
-    <a-plane painted="pattern: tiles; repeat: 2 9" width="6" height="26"
-             rotation="-90 0 0" position="0 0.02 -18" material="roughness: 1"></a-plane>
-    <a-plane painted="pattern: runway; repeat: 9 1" width="280" height="30"
-             rotation="-90 0 0" position="0 0.03 -45" material="roughness: 1"></a-plane>
+      <!-- ===== Where the player stands, the path and the runway ===== -->
+      <a-plane painted="pattern: tiles; repeat: 4 4" width="10" height="10"
+               rotation="-90 0 0" position="0 0.02 0" material="roughness: 1"></a-plane>
+      <a-plane painted="pattern: tiles; repeat: 2 9" width="6" height="26"
+               rotation="-90 0 0" position="0 0.02 -18" material="roughness: 1"></a-plane>
+      <a-plane painted="pattern: runway; repeat: 9 1" width="280" height="30"
+               rotation="-90 0 0" position="0 0.03 -45" material="roughness: 1"></a-plane>
 
-    <!-- ===== Trees. Copy a line to add a tree! ===== -->
-    <a-entity tree position="-16 0 -12"></a-entity>
-    <a-entity tree="height: 11" position="15 0 -9"></a-entity>
-    <a-entity tree position="26 0 -20"></a-entity>
-    <a-entity tree="height: 7" position="-30 0 -6"></a-entity>
-    <a-entity tree position="-14 0 14"></a-entity>
-    <a-entity tree="height: 12" position="18 0 18"></a-entity>
-    <a-entity tree position="30 0 -80"></a-entity>
-    <a-entity tree="height: 10" position="-25 0 -85"></a-entity>
-    <a-entity tree position="105 0 -70"></a-entity>
-    <a-entity tree="height: 12" position="-115 0 -60"></a-entity>
-    <a-entity tree position="90 0 35"></a-entity>
-    <a-entity tree position="-80 0 45"></a-entity>
+      <!-- ===== Trees. Copy a line to add a tree! ===== -->
+      <a-entity tree position="-16 0 -12"></a-entity>
+      <a-entity tree="height: 11" position="15 0 -9"></a-entity>
+      <a-entity tree position="26 0 -20"></a-entity>
+      <a-entity tree="height: 7" position="-30 0 -6"></a-entity>
+      <a-entity tree position="-14 0 14"></a-entity>
+      <a-entity tree="height: 12" position="18 0 18"></a-entity>
+      <a-entity tree position="30 0 -80"></a-entity>
+      <a-entity tree="height: 10" position="-25 0 -85"></a-entity>
+      <a-entity tree position="105 0 -70"></a-entity>
+      <a-entity tree="height: 12" position="-115 0 -60"></a-entity>
+      <a-entity tree position="90 0 35"></a-entity>
+      <a-entity tree position="-80 0 45"></a-entity>
+    </a-entity>
+
+    <!-- ===== The sky dome with compass lines (js/sky-dome.js) ===== -->
+    <a-entity id="sky-dome" sky-dome></a-entity>
 
     <!-- ===== Planes fly inside here ===== -->
     <a-entity id="planes"></a-entity>
@@ -123,18 +141,9 @@
       <a-entity id="right-hand" laser-controls="hand: right" raycaster="objects: .nothing; far: 1" plane-pointer></a-entity>
     </a-entity>
 
-    <!-- ===== Compass: a yellow arrow on the ground that points north ===== -->
-    <a-entity id="compass" compass position="0 0.03 0">
-      <a-triangle vertex-a="0 0 -3" vertex-b="-0.35 0 -2.3" vertex-c="0.35 0 -2.3"
-                  material="shader: flat; color: #ffd84d; side: double"></a-triangle>
-      <a-text value="N" position="0 0.01 -1.9" rotation="-90 0 0" align="center" color="#ffd84d" width="4"></a-text>
-    </a-entity>
-
-    <!-- ===== Words on the ground in front of you ===== -->
+    <!-- ===== Status words on the ground (the help text is above the left controller) ===== -->
     <a-text id="source-text" value="" position="0 0.04 -1.25" rotation="-70 0 0"
-            align="center" color="#ffffff" width="1.6"></a-text>
-    <a-text value="Point at a ring and pull the trigger.  Y: binoculars.  Left stick press: set north."
-            position="0 0.04 -1.0" rotation="-70 0 0" align="center" color="#e8f2ff" width="1.3"></a-text>
+            align="center" color="#ffffff" width="1.6" visible="false"></a-text>
   </a-scene>
 </body>
 </html>
