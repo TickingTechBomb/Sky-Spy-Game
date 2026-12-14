@@ -13,9 +13,10 @@
   <script src="js/world.js"></script>
   <script src="js/plane-model.js"></script>
   <script src="js/plane-drawing.js"></script>
-  <script src="js/planes-sim.js"></script>
   <script src="js/sky-math.js"></script>
   <script src="js/location.js"></script>
+  <script src="js/sky-traffic.js"></script>
+  <script src="js/planes-mock.js"></script>
   <script src="js/planes-live.js"></script>
   <script src="js/effects.js"></script>
   <script src="js/pointer.js"></script>
@@ -23,6 +24,9 @@
   <script src="js/binoculars.js"></script>
   <script src="js/sky-dome.js"></script>
   <script src="js/sky-controls.js"></script>
+  <script src="js/sky-glyphs.js"></script>
+  <script src="js/sky-view.js"></script>
+  <script src="js/sky-paths.js"></script>
   <script src="js/game.js"></script>
   <style>
     /* The "where are you?" screen, shown before you enter VR */
@@ -67,8 +71,9 @@
       <input id="passcode-input" type="password" autocomplete="off" placeholder="Ask the owner for one">
       <p id="location-status" class="small"></p>
       <button id="save-location">Save</button>
-      <button id="pretend-planes">Pretend planes only</button>
+      <button id="pretend-planes">Mock planes only</button>
       <p class="small">Press the AR button (bottom right, left of the VR button) to see planes over your real room. VR shows the pretend airfield instead. The first time, you set north: hold a trigger and sweep the dome until N points north (a phone compass helps), then press A. Press the left thumbstick to set it again (C on a keyboard).</p>
+      <p class="small">Blue lines show where a plane has been. Grey dashes are a straight-line guess of where it is going, not its real route. Press the right thumbstick for path settings (M) and the right grip for label settings (L).</p>
       <p class="small">Real plane data from adsb.lol (Open Database License). Routes and aircraft details from adsbdb.com.</p>
     </div>
   </div>
@@ -83,6 +88,7 @@
   <a-scene
     sky-spy-game
     sky-controls
+    sky-view-controls
     xr-mode-ui="XRMode: xr; enterAREnabled: true; enterVREnabled: true"
     renderer="antialias: true; foveationLevel: 1"
     fog="type: linear; color: #d3e8f6; near: 220; far: 950"
@@ -126,8 +132,9 @@
     <!-- ===== The sky dome with compass lines (js/sky-dome.js) ===== -->
     <a-entity id="sky-dome" sky-dome></a-entity>
 
-    <!-- ===== Planes fly inside here ===== -->
+    <!-- ===== Planes fly inside here. Blue and grey paths: js/sky-paths.js ===== -->
     <a-entity id="planes"></a-entity>
+    <a-entity sky-paths></a-entity>
 
     <!-- ===== The info card for the plane you picked ===== -->
     <a-entity id="info-panel" info-panel></a-entity>

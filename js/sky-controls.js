@@ -216,6 +216,7 @@ AFRAME.registerComponent("sky-controls", {
       lines.push("Stick flick: 1 or 5 degrees.  A: north is set.");
     }
     lines.push(`${this.presetName()}   (stick up/down, X, B)`);
+    lines.push(SkyView.hudText());
     const game = this.el.components["sky-spy-game"];
     if (game && game.planeSource.getStatus) lines.push(game.planeSource.getStatus());
     if (CONFIG.showFrameRate) lines.push(this.frameCounter.text());

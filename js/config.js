@@ -94,8 +94,15 @@ const CONFIG = {
   livePollSeconds: 15,  // how often to ask for real planes (the free feed allows about 500 asks a day)
   skyDomeRadius: 350,   // real planes farther than this are shown at this distance, shrunk to match
   liveSizeBoost: 3,     // real planes look tiny! 1 = true size, 3 = three times bigger
-  unknownTypeStars: 2,
-  maxLivePlanes: 12,    // show only the closest real planes, to keep the headset smooth  // stars for real plane types that are not in the list above
+  unknownTypeStars: 2,   // stars for real plane types that are not in the list above
+  maxPlanes: 100,       // show only the closest planes, to keep the headset smooth
+  maxModels: 12,        // only the closest planes get a drawn model (for the binoculars)
+
+  // ---------- Mock sky (see js/planes-mock.js) ----------
+  mockPlaneCount: 80,   // made-up planes when there is no real data, or with ?mock in the address
+
+  // ---------- Paths and labels (see js/sky-paths.js and js/sky-view.js) ----------
+  nearbyMiles: 15,      // "Nearby" paths show for planes closer than this
 
   // ---------- Sky dome and Reality to Sky (see js/sky-dome.js) ----------
   domeRadius: 450,          // meters. Must be bigger than skyDomeRadius so planes sit inside it

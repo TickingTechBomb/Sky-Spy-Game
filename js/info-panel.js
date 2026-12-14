@@ -136,7 +136,7 @@ AFRAME.registerComponent("info-panel", {
   drawLeaderLine() {
     const cardTop = new THREE.Vector3(0, PANEL_HEIGHT / 2, 0).applyMatrix4(this.card.matrixWorld);
     const flyer = this.planeEl.components["flying-plane"];
-    const ringRadius = flyer ? flyer.ringSize() / 2 : 0;
+    const ringRadius = flyer ? flyer.markerSize() / 2 : 0;
     const ringBottom = this.planePosition.clone();
     ringBottom.y -= ringRadius;
     this.line.geometry.setFromPoints([cardTop, ringBottom]);
@@ -166,7 +166,7 @@ function describePlane(plane, info) {
   const aircraft = info && info.aircraft;
   return {
     airline: (route && route.airline) || plane.airline,
-    flight: plane.live ? plane.live.callsign : "Pretend plane",
+    flight: flightLabel(plane),
     model: aircraftName(aircraft) || plane.model,
     registration: plane.tailNumber,
     altitude: Math.round(planeAltitudeFeet(plane)).toLocaleString("en-US") + " ft",
@@ -180,23 +180,35 @@ function aircraftName(aircraft) {
   return `${aircraft.manufacturer} ${aircraft.type}`.trim();
 }
 
+// Real and mock planes carry their facts in "traffic". Old pretend planes do not.
+function flightLabel(plane) {
+  if (!plane.traffic) return "Pretend plane";
+  return plane.live ? plane.traffic.callsign : plane.traffic.callsign + " (mock)";
+}
+
 function planeAltitudeFeet(plane) {
-  if (plane.live) return plane.live.altitudeFt;
+  if (plane.traffic) return plane.traffic.altitudeFt;
   return plane.position.y * METERS_TO_FEET;
 }
 
 function planeSpeedMph(plane) {
-  if (plane.live) return plane.live.speedKnots * KNOTS_TO_MPH;
+  if (plane.traffic) return plane.traffic.speedKnots * KNOTS_TO_MPH;
   const v = plane.velocity;
   return Math.hypot(v.x, v.y, v.z) * METERS_PER_SECOND_TO_MPH;
 }
 
 function routeText(plane, info) {
-  if (!plane.live) return "Made-up flight";
+  if (!plane.live) return mockRouteText(plane);
   if (!info) return "Looking up the route...";
   const route = info.route;
   if (!route || !route.from || !route.to) return "Route not known";
   return `${airportText(route.from)}  →  ${airportText(route.to)}`;
+}
+
+function mockRouteText(plane) {
+  const facts = plane.traffic;
+  if (!facts || !facts.destination) return "Made-up flight";
+  return `${facts.origin}  →  ${facts.destination}  (made up)`;
 }
 
 function airportText(airport) {

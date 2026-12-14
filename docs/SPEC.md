@@ -31,6 +31,18 @@ Conflicts to settle later:
 - A frame-rate readout on the left hand while `CONFIG.showFrameRate` is on.
 - The north setting and sky level are saved on this device.
 - **Done when:** on Quest 3 indoors, we can enter AR, drag north into place in under 30 seconds, fade the room into the night dome, leave and re-enter AR without broken state, and hold a steady frame rate.
+- **Status (2026-12-12):** passed on Quest 3. AR passthrough works after turning on A-Frame's AR button (`XRMode: xr`). North held after a second calibration; one shift is most likely a Quest recenter.
+
+## Milestone 1: mock sky (version 4)
+- **Mock planes** (`js/planes-mock.js`): 80 made-up planes (`CONFIG.mockPlaneCount`) with real-looking reports: latitude, longitude, altitude, speed, track and climb. Some climb out of or descend into a pretend airport. Callsigns start with MCK or MOCK so nobody mistakes them for real flights. Used when no location or passcode is set, when the live feed fails, or with `?mock` in the address.
+- **One pipeline** (`js/sky-traffic.js`): real and mock reports go through the same code into the sky. Up to `CONFIG.maxPlanes` (100) planes, closest first.
+- **Glyphs** (`js/sky-glyphs.js`) replace the rings: shapes for wide-body, jet, regional, turboprop, small plane, helicopter and unknown. Color shows altitude (mint low, cyan, blue, lavender high). Green when pointed at, amber once picked. Only the 12 closest planes (`CONFIG.maxModels`) build a drawn model, for the binoculars.
+- **Labels:** callsign, type and altitude (FL350 above 18,000 ft, arrows for climbing or descending). At most 10, 15 or 20 by density, closest first, skipping labels within 7 degrees of another. The picked plane always has one.
+- **Paths** (`js/sky-paths.js`): blue for the past, grey dashes for a straight-line guess of the future. Short paths show 1 minute each way. The picked plane shows 3 minutes back, 5 minutes ahead and marks at +1, +2 and +5 minutes. History lasts 3 minutes in memory only, never saved.
+- **Controls:** right thumbstick press (M) cycles paths Off, Selected, Nearby, All. Right grip (L) cycles labels Minimal, Normal, Detailed. Nearby means within `CONFIG.nearbyMiles` (15).
+- **Not yet:** hand pinch selection (controllers only for now), destination arcs, and smooth blending at each refresh (Milestone 2).
+- `js/planes-sim.js` (the old pretend planes) is no longer loaded. It stays until we decide to delete it.
+- **Done when:** with 50 to 100 mock planes on Quest 3, the sky is readable, paths do not turn into spaghetti, picking is obvious, and the frame rate holds near 72.
 
 ---
 
