@@ -1,0 +1,15 @@
+{
+  "name": "Sky Spy",
+  "short_name": "Sky Spy",
+  "description": "See the planes flying over you, in mixed reality on Meta Quest.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#071533",
+  "theme_color": "#071533",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

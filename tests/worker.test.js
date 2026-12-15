@@ -103,3 +103,13 @@ test("a wrong passcode is turned away before the feed is asked", async () => {
   assert.equal(answer.status, 401);
   assert.equal(feedAsks.length, 0);
 });
+
+test("the cache check needs a passcode and says whether the cache keeps answers", async () => {
+  const worker = await loadWorker();
+  const { feedAsks } = setUp([]);
+  const ask = (code) => new Request("https://proxy.example/health", { headers: { "X-Sky-Spy-Passcode": code, Origin: ORIGIN } });
+  assert.equal((await worker.fetch(ask("not-a-real-code"), ENV, ctx)).status, 401);
+  const answer = await worker.fetch(ask(GOOD_CODE), ENV, ctx);
+  assert.deepEqual(await answer.json(), { cacheWorks: true });
+  assert.equal(feedAsks.length, 0, "the check never asks the plane feed");
+});

@@ -68,6 +68,10 @@ Open `js/config.js`. It has how close the laser snaps, how far away the info pan
 | `js/place-search.js` | Airport search and saved places (each with its own north) |
 | `js/airports-data.js` | Public airports for the search, from OurAirports (public domain) |
 | `js/recenter.js` | Notices when the Quest recenters your view, so north can be checked |
+| `js/settings-panel.js` | The settings card (left grip or O): paths, nearby distance, labels, units, sky |
+| `js/units.js` | Writes heights, speeds and distances in imperial or metric |
+| `manifest.webmanifest`, `icons/` | Lets the Quest Browser add Sky Spy to your library, with its icon |
+| `docs/BETA.md` | How to invite beta testers, and what to send them |
 | `js/sky-math.js` | Turns a real plane's latitude, longitude and height into a spot in our sky |
 | `worker/plane-proxy.js` | The small server that fetches real planes (see `worker/README.md`) |
 | `js/game.js` | Puts planes in the sky, moves them and gives each one a glyph and label |

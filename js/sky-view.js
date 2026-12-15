@@ -5,6 +5,8 @@
 //   Off, Selected (only the plane you picked), Nearby (planes within
 //   CONFIG.nearbyMiles), All.
 // Labels (right grip, or L): Minimal, Normal, Detailed.
+// The settings panel (js/settings-panel.js) also sets these, plus the
+// nearby distance and the units.
 //
 // It also picks which planes get labels, so they do not pile up:
 // the picked plane first, then the closest planes, skipping any label
@@ -13,28 +15,52 @@
 
 const PATH_MODES = ["off", "selected", "nearby", "all"];
 const LABEL_DENSITIES = ["minimal", "normal", "detailed"];
+const UNIT_SYSTEMS = ["imperial", "metric"];
+const NEARBY_MILES_CHOICES = ["5", "10", "15", "25"];
 const PATH_MODE_KEY = "skySpy.pathMode";
 const LABEL_DENSITY_KEY = "skySpy.labelDensity";
+const UNITS_KEY = "skySpy.units";
+const NEARBY_MILES_KEY = "skySpy.nearbyMiles";
 const MAX_LABELS = { minimal: 10, normal: 15, detailed: 20 };
 const LABEL_GAP_DEGREES = 7;   // two labels closer than this in the sky: show only one
 
 const SkyView = {
   pathMode: readChoice(PATH_MODE_KEY, PATH_MODES, "nearby"),
   labelDensity: readChoice(LABEL_DENSITY_KEY, LABEL_DENSITIES, "normal"),
+  units: readChoice(UNITS_KEY, UNIT_SYSTEMS, "imperial"),
+  nearbyMiles: Number(readChoice(NEARBY_MILES_KEY, NEARBY_MILES_CHOICES, String(CONFIG.nearbyMiles))),
   selectedId: null,   // the plane you picked, or null
 
   nextPathMode() {
-    this.pathMode = nextInList(PATH_MODES, this.pathMode);
-    saveChoice(PATH_MODE_KEY, this.pathMode);
+    this.setPathMode(nextInList(PATH_MODES, this.pathMode));
   },
 
   nextLabelDensity() {
-    this.labelDensity = nextInList(LABEL_DENSITIES, this.labelDensity);
-    saveChoice(LABEL_DENSITY_KEY, this.labelDensity);
+    this.setLabelDensity(nextInList(LABEL_DENSITIES, this.labelDensity));
+  },
+
+  setPathMode(mode) {
+    this.pathMode = mode;
+    saveChoice(PATH_MODE_KEY, mode);
+  },
+
+  setLabelDensity(density) {
+    this.labelDensity = density;
+    saveChoice(LABEL_DENSITY_KEY, density);
+  },
+
+  setUnits(units) {
+    this.units = units;
+    saveChoice(UNITS_KEY, units);
+  },
+
+  setNearbyMiles(miles) {
+    this.nearbyMiles = miles;
+    saveChoice(NEARBY_MILES_KEY, String(miles));
   },
 
   isNearby(plane) {
-    return plane.trueDistance <= CONFIG.nearbyMiles * METERS_PER_MILE;
+    return plane.trueDistance <= this.nearbyMiles * METERS_PER_MILE;
   },
 
   // Does this plane get a path? "full" paths are longer, with minute marks.
@@ -46,7 +72,7 @@ const SkyView = {
   },
 
   hudText() {
-    return `Paths: ${capitalize(this.pathMode)} (${CONFIG.nearbyMiles} mi)   Labels: ${capitalize(this.labelDensity)}`;
+    return `Paths: ${capitalize(this.pathMode)} (${distanceText(this.nearbyMiles)})   Labels: ${capitalize(this.labelDensity)}`;
   },
 };
 

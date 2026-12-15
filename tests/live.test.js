@@ -17,6 +17,7 @@ const START = 1_800_000_000_000;
 function loadLiveSource(answers) {
   const clock = { now: START };
   const asks = [];
+  const browser = { onLine: true, handlers: {} };   // the pretend internet connection
   const storage = {
     "skySpy.location": JSON.stringify(AIRPORT),
     "skySpy.passcode": "made-up-test-code",
@@ -30,7 +31,10 @@ function loadLiveSource(answers) {
     localStorage: { getItem: (key) => storage[key] ?? null, setItem: (key, value) => { storage[key] = String(value); } },
     AFRAME: { registerComponent() {} },
     document: { addEventListener() {}, hidden: false },
+    window: { addEventListener: (name, handler) => { browser.handlers[name] = handler; } },
+    navigator: browser,
     fetch: async (url) => {
+      if (url.endsWith("/health")) return jsonAnswer(200, { cacheWorks: true });   // the one-time cache check
       asks.push(url);
       const next = answers.shift();
       if (!next) throw new Error("no more pretend answers");
@@ -42,7 +46,7 @@ function loadLiveSource(answers) {
   }
   vm.runInContext("CONFIG.liveDataUrl = 'https://proxy.example/planes'", context);
   const source = vm.runInContext("LivePlaneSource", context);
-  return { source, clock, asks };
+  return { source, clock, asks, browser };
 }
 
 // A jet 10 km north of the airport at 10,000 feet.
@@ -73,7 +77,9 @@ test("a plane's age counts from when the feed heard it, not from when we asked",
   const planes = await source.getPlanes();
   assert.equal(planes.length, 1);
   assert.ok(Math.abs(planes[0].dataAgeSeconds - 22) < 0.01, `age was ${planes[0].dataAgeSeconds}`);
-  assert.match(source.getDataLine(), /Data age: 20 s .*adsb\.lol/);
+  const [ageLine, sourceLine] = source.getDataLines();
+  assert.match(ageLine, /Data age: 20 s/);
+  assert.match(sourceLine, /adsb\.lol/);
 });
 
 test("a plane missing from the next answer stays, then fades, then goes", async () => {
@@ -136,4 +142,20 @@ test("answers from the older Worker (planes and time) still work", async () => {
   const planes = await source.getPlanes();
   assert.equal(planes.length, 1);
   assert.ok(Math.abs(planes[0].dataAgeSeconds - 10) < 0.01);
+});
+
+test("with no internet we say so, and ask again as soon as it comes back", async () => {
+  const { source, clock, asks, browser } = loadLiveSource([goodAnswer([jet("aaa001")]), goodAnswer([jet("aaa001")])]);
+  await source.getPlanes();
+  browser.onLine = false;
+  clock.now += seconds(30);
+  await source.getPlanes();
+  assert.match(source.getStatus(), /No internet/);
+  assert.equal(asks.length, 1, "no ask while offline");
+  clock.now += seconds(5);
+  browser.onLine = true;
+  browser.handlers.online();
+  await source.getPlanes();
+  assert.equal(asks.length, 2, "asked right away when the connection came back");
+  assert.match(source.getStatus(), /Real planes/);
 });

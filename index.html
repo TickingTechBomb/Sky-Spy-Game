@@ -3,6 +3,10 @@
 <head>
   <meta charset="utf-8">
   <title>Sky Spy</title>
+  <!-- Lets the Quest Browser add Sky Spy to your library, with its own icon -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <meta name="theme-color" content="#071533">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
   <!-- A-Frame: the tool that builds the 3D world and VR -->
@@ -24,11 +28,13 @@
   <script src="js/effects.js"></script>
   <script src="js/pointer.js"></script>
   <script src="js/info-panel.js"></script>
+  <script src="js/settings-panel.js"></script>
   <script src="js/binoculars.js"></script>
   <script src="js/sky-dome.js"></script>
   <script src="js/sky-controls.js"></script>
   <script src="js/sky-glyphs.js"></script>
   <script src="js/sky-view.js"></script>
+  <script src="js/units.js"></script>
   <script src="js/sky-paths.js"></script>
   <script src="js/game.js"></script>
   <style>
@@ -86,7 +92,8 @@
       <button id="save-location">Save</button>
       <button id="pretend-planes">Mock planes only</button>
       <p class="small">Press the AR button (bottom right, left of the VR button) to see planes over your real room. VR shows the pretend airfield instead. The first time, you set north: hold a trigger and sweep the dome until N points north (a phone compass helps), then press A. Press the left thumbstick to set it again (C on a keyboard). Each saved place remembers its own north. If the Quest recenters your view, the hand display tells you to check north.</p>
-      <p class="small">Blue lines show where a plane has been. Grey dashes are a straight-line guess of where it is going, not its real route. Press the right thumbstick for path settings (M) and the right grip for label settings (L).</p>
+      <p class="small">Blue lines show where a plane has been. Grey dashes are a straight-line guess of where it is going, not its real route. Press the right thumbstick for path settings (M) and the right grip for label settings (L). The left grip (O) opens all the settings, including metric units.</p>
+      <p class="small"><strong>For fun and learning only.</strong> Not for navigation or safety decisions. Planes may be missing, late or a little off.</p>
       <p class="small">Real plane data from adsb.lol (Open Database License). Routes and aircraft details from adsbdb.com.</p>
     </div>
   </div>
@@ -103,6 +110,7 @@
     sky-controls
     sky-view-controls
     recenter-watch
+    settings-panel
     xr-mode-ui="XRMode: xr; enterAREnabled: true; enterVREnabled: true"
     renderer="antialias: true; foveationLevel: 1"
     fog="type: linear; color: #d3e8f6; near: 220; far: 950"

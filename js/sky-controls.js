@@ -50,6 +50,7 @@ AFRAME.registerComponent("sky-controls", {
     this.el.addEventListener("enter-vr", () => {
       if (!PlayerLocation.hasNorth()) this.startCalibrating();   // first time: set north first
     });
+    this.el.addEventListener("exit-vr", () => this.cancelCalibrating());   // left the headset mid-way
   },
 
   dome() {
@@ -132,6 +133,16 @@ AFRAME.registerComponent("sky-controls", {
     Effects.vibrate(document.querySelector("#right-hand"), 0.6, 80);
   },
 
+  // Stop setting north without saving: north goes back to the saved setting.
+  cancelCalibrating() {
+    if (!this.calibrating) return;
+    this.calibrating = false;
+    this.dragHand = null;
+    this.setMouseLook(true);
+    this.dome().setCalibrating(false);
+    this.showTurn(PlayerLocation.northTurn());
+  },
+
   // On a computer, dragging normally looks around. While calibrating it turns the dome.
   setMouseLook(isOn) {
     document.querySelector("#head").setAttribute("look-controls", "enabled", isOn);
@@ -188,9 +199,20 @@ AFRAME.registerComponent("sky-controls", {
     this.setLevel(next.level);
   },
 
+  // The preset the sky is on now, or undefined if the thumbstick left it in between.
+  currentPreset() {
+    const level = this.dome().level;
+    return SKY_PRESETS.find((preset) => Math.abs(preset.level - level) < 0.02);
+  },
+
+  currentPresetLevel() {
+    const preset = this.currentPreset();
+    return preset ? preset.level : null;
+  },
+
   presetName() {
     const level = this.dome().level;
-    const match = SKY_PRESETS.find((preset) => Math.abs(preset.level - level) < 0.02);
+    const match = this.currentPreset();
     if (!match) return `Sky ${Math.round(level * 100)}%`;
     // VR has no passthrough: level 0 shows the pretend airfield instead of your room.
     if (match.level === 0 && !this.el.is("ar-mode")) return "Day world (use AR to see your room)";
@@ -223,7 +245,7 @@ AFRAME.registerComponent("sky-controls", {
     lines.push(SkyView.hudText());
     const game = this.el.components["sky-spy-game"];
     if (game && game.planeSource.getStatus) lines.push(game.planeSource.getStatus());
-    if (game && game.planeSource.getDataLine) lines.push(game.planeSource.getDataLine());
+    if (game && game.planeSource.getDataLines) lines.push(...game.planeSource.getDataLines());
     if (CONFIG.showFrameRate) lines.push(this.frameCounter.text());
     return lines;
   },

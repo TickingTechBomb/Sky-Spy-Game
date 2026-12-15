@@ -39,6 +39,14 @@ If `ACCESS_CODES` is missing or empty, the Worker turns everyone away.
 Testing in a browser address bar now shows "Passcode not accepted", because the
 address bar cannot send the passcode.
 
+## Checking the shared cache
+
+Cloudflare's notes disagree on whether the Worker's cache works on a `workers.dev`
+address. The game asks the Worker's `/health` once and shows the answer on the
+hand display: "Shared cache: on" means nearby players share answers. "OFF" means
+every ask counts against the feed's daily limit; a custom domain on the Worker
+may fix that. The check stores only a made-up number, never plane data or a location.
+
 ## Updating the Worker
 
 When `worker/plane-proxy.js` changes, open the Worker in the Cloudflare dashboard, press

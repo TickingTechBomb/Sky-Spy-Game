@@ -20,8 +20,7 @@ const PANEL_TEXT = "#ffffff";
 const PANEL_SOFT_TEXT = "#a9c3dd";
 const PANEL_ACCENT = AIMED_COLOR;     // the same green as an aimed ring
 const METERS_TO_FEET = 3.28084;
-const METERS_PER_SECOND_TO_MPH = 2.23694;
-const KNOTS_TO_MPH = 1.15078;
+const METERS_PER_SECOND_TO_KNOTS = 1.94384;
 
 const infoLookups = new Map();         // answers we already have, so we ask only once per plane
 
@@ -169,8 +168,8 @@ function describePlane(plane, info) {
     flight: flightLabel(plane),
     model: aircraftName(aircraft) || plane.model,
     registration: plane.tailNumber + staleText(plane),
-    altitude: Math.round(planeAltitudeFeet(plane)).toLocaleString("en-US") + " ft",
-    speed: Math.round(planeSpeedMph(plane)).toLocaleString("en-US") + " mph",
+    altitude: heightText(planeAltitudeFeet(plane)),   // feet or meters (js/units.js)
+    speed: speedText(planeSpeedKnots(plane)),
     route: routeText(plane, info),
   };
 }
@@ -197,10 +196,10 @@ function planeAltitudeFeet(plane) {
   return plane.position.y * METERS_TO_FEET;
 }
 
-function planeSpeedMph(plane) {
-  if (plane.traffic) return plane.traffic.speedKnots * KNOTS_TO_MPH;
+function planeSpeedKnots(plane) {
+  if (plane.traffic) return plane.traffic.speedKnots;
   const v = plane.velocity;
-  return Math.hypot(v.x, v.y, v.z) * METERS_PER_SECOND_TO_MPH;
+  return Math.hypot(v.x, v.y, v.z) * METERS_PER_SECOND_TO_KNOTS;
 }
 
 function routeText(plane, info) {

@@ -9,6 +9,8 @@
 //   (CONFIG.stalePlaneSeconds) and disappears (CONFIG.oldestPlaneSeconds).
 // - If the feed fails or is busy, it keeps the planes it has, says so,
 //   and waits longer before asking again.
+// - With no internet, it says so and asks again as soon as the
+//   connection comes back, or when you come back to the page.
 // - If no planes are near you, the sky stays empty. Mock planes only
 //   show with ?mock in the address or with no saved location.
 //
@@ -29,11 +31,29 @@ const LivePlaneSource = (function () {
   let problem = "";            // what is wrong with the feed right now, or ""
   let status = "Looking for real planes...";
   let passcodeRejected = false;  // true after the proxy turns our passcode down
+  let busy = false;            // true while the feed has asked us to wait
+  let cacheNote = "";          // does the Worker share answers? Asked once (see checkSharedCache)
+
+  // Connection back, or page showing again: ask now instead of waiting.
+  function askSoon() {
+    if (busy) return;   // the feed asked us to wait; respect that
+    nextAskTime = 0;
+    failures = 0;
+  }
+  window.addEventListener("online", askSoon);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) askSoon();
+  });
 
   // Ask the proxy for planes, if it is time.
   async function askProxyIfDue(place, now) {
     if (document.hidden) return;   // page not showing: do not use up the daily limit
+    if (navigator.onLine === false) {
+      problem = "No internet connection";
+      return;
+    }
     if (now < nextAskTime) return;
+    busy = false;
     nextAskTime = now + CONFIG.livePollSeconds * 1000;
     const url = `${CONFIG.liveDataUrl}?lat=${place.lat.toFixed(2)}&lon=${place.lon.toFixed(2)}`;
     const answer = await fetch(url, { headers: passcodeHeaders() });
@@ -44,6 +64,23 @@ const LivePlaneSource = (function () {
     if (answer.status === 429) return waitBecauseBusy(answer, now);
     if (!answer.ok) throw new Error("The plane proxy said " + answer.status);
     takeAnswer(await answer.json(), now);
+    if (!cacheNote) checkSharedCache();
+  }
+
+  // Ask the Worker once whether its shared cache works. If not, every ask
+  // counts against the feed's daily limit. An older Worker cannot say.
+  async function checkSharedCache() {
+    cacheNote = "Shared cache: checking";
+    try {
+      const url = CONFIG.liveDataUrl.replace(/\/planes$/, "/health");
+      const answer = await fetch(url, { headers: passcodeHeaders() });
+      const data = answer.ok ? await answer.json() : {};
+      if (data.cacheWorks === undefined) cacheNote = "Shared cache: unknown (update the Worker)";
+      else cacheNote = data.cacheWorks ? "Shared cache: on" : "Shared cache: OFF, each ask counts";
+    } catch (error) {
+      console.warn("Could not check the shared cache:", error.message);
+      cacheNote = "Shared cache: unknown";
+    }
   }
 
   // The feed has had too many asks. Wait as long as it says, and at least a minute.
@@ -51,6 +88,7 @@ const LivePlaneSource = (function () {
     const askedWait = Number(answer.headers.get("Retry-After")) || 0;
     const waitSeconds = Math.max(askedWait, BUSY_WAIT_SECONDS);
     nextAskTime = now + waitSeconds * 1000;
+    busy = true;
     problem = `Plane feed is busy. Trying again in ${waitSeconds} s`;
   }
 
@@ -138,11 +176,11 @@ const LivePlaneSource = (function () {
       return status;
     },
 
-    // How old the feed's latest answer is, and where the data comes from.
-    getDataLine() {
-      if (!answered) return attribution;
+    // Lines for the hand display: how old the data is, and where it comes from.
+    getDataLines() {
+      if (!answered) return [attribution];
       const ageSeconds = Math.round((Date.now() - dataTime) / 1000);
-      return `Data age: ${ageSeconds} s   ${attribution}`;
+      return [`Data age: ${ageSeconds} s   ${cacheNote}`, attribution];
     },
   };
 })();

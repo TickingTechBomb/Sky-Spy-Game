@@ -150,7 +150,7 @@ function labelLines(plane, density) {
   if (density === "minimal") return [name];
   const lines = [`${name}  ${facts.typeCode || ""}`.trim(), altitudeText(facts)];
   if (density === "detailed") {
-    const speed = `${Math.round(facts.speedKnots || 0)} kt`;
+    const speed = speedText(facts.speedKnots || 0);   // mph or km/h (js/units.js)
     lines.push(facts.destination ? `${speed}  to ${facts.destination}` : speed);
   }
   return lines;
@@ -158,8 +158,7 @@ function labelLines(plane, density) {
 
 // "FL350" above 18,000 feet, like pilots say. Arrows show climbing or descending.
 function altitudeText(facts) {
-  const feet = facts.altitudeFt || 0;
-  const height = feet >= 18000 ? "FL" + Math.round(feet / 100) : Math.round(feet / 100) * 100 + " ft";
+  const height = shortHeightText(facts.altitudeFt || 0);   // js/units.js
   if (facts.climbFtPerMin > 300) return height + " ▲";
   if (facts.climbFtPerMin < -300) return height + " ▼";
   return height;

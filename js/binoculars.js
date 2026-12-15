@@ -72,6 +72,9 @@ AFRAME.registerComponent("binoculars", {
     const leftHand = document.querySelector("#left-hand");
     const rightHand = document.querySelector("#right-hand");
     leftHand.addEventListener("ybuttondown", () => this.setOpen(!this.isOpen));
+    this.el.sceneEl.addEventListener("exit-vr", () => {
+      if (this.isOpen) this.setOpen(false);   // leaving the headset puts them down
+    });
     rightHand.addEventListener("thumbstickmoved", (event) => {
       this.stickY = Math.abs(event.detail.y) < STICK_DEAD_ZONE ? 0 : event.detail.y;
     });

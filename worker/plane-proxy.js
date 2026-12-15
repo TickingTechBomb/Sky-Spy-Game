@@ -8,6 +8,8 @@
 //   https://YOUR-WORKER.workers.dev/planes?lat=41.98&lon=-87.90
 // Ask about one plane (route, make and model) like this:
 //   https://YOUR-WORKER.workers.dev/info?hex=adab36&callsign=DAL1321
+// Check that the shared cache works (Cloudflare's notes disagree on workers.dev):
+//   https://YOUR-WORKER.workers.dev/health   (the game asks once and shows the answer)
 //
 // Passcode: every request must carry a passcode in the X-Sky-Spy-Passcode
 // header. The good passcodes live only in a Worker secret named ACCESS_CODES
@@ -53,6 +55,7 @@ export default {
     }
     const url = new URL(request.url);
     if (url.pathname === "/info") return withCors(await getInfoSafely(url, ctx), origin);
+    if (url.pathname === "/health") return withCors(await checkCache(), origin);
     if (url.pathname !== "/planes") return withCors(jsonResponse({ error: "Not found" }, 404), origin);
     const place = readPlace(url);
     if (!place) return withCors(jsonResponse({ error: "Send lat and lon" }, 400), origin);
@@ -219,6 +222,25 @@ function withCors(response, origin) {
   copy.headers.set("Cache-Control", "no-store");
   copy.headers.set("Vary", "Origin");
   return copy;
+}
+
+// ---------- /health: does the shared cache keep answers? ----------
+
+// Save a tiny made-up answer in the cache and read it straight back.
+// No plane data, no location. If it does not come back, tiles are not shared.
+async function checkCache() {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  if (!cache) return jsonResponse({ cacheWorks: false }, 200);
+  try {
+    const key = new Request("https://cache.sky-spy/health-check");
+    const stamp = String(Date.now());
+    await cache.put(key, withCacheTime(new Response(stamp), 60));
+    const saved = await cache.match(key);
+    return jsonResponse({ cacheWorks: Boolean(saved) && (await saved.text()) === stamp }, 200);
+  } catch (error) {
+    console.error("Cache check failed:", error.message);
+    return jsonResponse({ cacheWorks: false }, 200);
+  }
 }
 
 // ---------- /info: route, make and model for one plane ----------

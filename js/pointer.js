@@ -4,6 +4,8 @@
 // Pull the trigger to see the plane's info. Pull it at empty sky,
 // or press A, B, X or Y, to close the info.
 //
+// While the settings panel is open (js/settings-panel.js), pointers press its buttons instead.
+//
 // On a computer: the middle of the screen is your pointer.
 // Drag to look, click to pick a plane, and press Esc to close the info.
 // ============================================================
@@ -92,7 +94,9 @@ AFRAME.registerComponent("plane-pointer", {
     this.hideBuiltInLaser();
     const ready = inHeadset(this.el.sceneEl) && this.readRay() && !binocularsAreOpen();
     this.laser.visible = ready;
-    const aimedEl = ready ? findAimedPlane(this.origin, this.direction, CONFIG.snapDegrees) : null;
+    const panel = openSettingsPanel();   // while settings are open, point at them, not at planes
+    this.panelPoint = ready && panel ? panel.aim(this, this.origin, this.direction) : null;
+    const aimedEl = ready && !panel ? findAimedPlane(this.origin, this.direction, CONFIG.snapDegrees) : null;
     if (aimedEl !== this.aimedEl) this.changeAim(aimedEl);
     if (ready) this.drawLaser();
   },
@@ -123,6 +127,7 @@ AFRAME.registerComponent("plane-pointer", {
   drawLaser() {
     const end = new THREE.Vector3();
     if (this.aimedEl) this.aimedEl.object3D.getWorldPosition(end);
+    else if (this.panelPoint) end.copy(this.panelPoint);
     else end.copy(this.direction).multiplyScalar(LASER_LENGTH).add(this.origin);
     this.laser.geometry.setFromPoints([this.origin, end]);
     this.laser.material.color.set(this.aimedEl ? AIMED_COLOR : LASER_COLOR);
@@ -133,6 +138,11 @@ AFRAME.registerComponent("plane-pointer", {
     if (binocularsAreOpen()) return;   // the binoculars handle the trigger themselves
     if (skyIsCalibrating()) return;    // the trigger turns the dome while setting north
     Effects.unlockSound();
+    const panel = openSettingsPanel();
+    if (panel) {
+      panel.click(this.origin, this.direction, this.el);
+      return;
+    }
     if (this.aimedEl) {
       this.el.sceneEl.emit("plane-picked", { planeEl: this.aimedEl, handEl: this.el });
     } else {
@@ -160,12 +170,14 @@ AFRAME.registerComponent("screen-pointer", {
 
   tick() {
     const ready = !inHeadset(this.el.sceneEl) && !binocularsAreOpen();
+    const panel = openSettingsPanel();
     let aimedEl = null;
     if (ready) {
       const camera = this.el.getObject3D("camera");
       camera.getWorldPosition(this.origin);
       camera.getWorldDirection(this.direction);
-      aimedEl = findAimedPlane(this.origin, this.direction, CONFIG.snapDegrees);
+      if (panel) panel.aim(this, this.origin, this.direction);
+      else aimedEl = findAimedPlane(this.origin, this.direction, CONFIG.snapDegrees);
     }
     if (aimedEl !== this.aimedEl) {
       this.aimedEl = aimedEl;
@@ -177,6 +189,11 @@ AFRAME.registerComponent("screen-pointer", {
   clickToPick(event) {
     if (event.target.tagName !== "CANVAS" || !wasAClick(this.mouseDownAt, event)) return;
     if (binocularsAreOpen() || skyIsCalibrating()) return;
+    const panel = openSettingsPanel();
+    if (panel) {
+      panel.click(this.origin, this.direction, null);
+      return;
+    }
     if (this.aimedEl) this.el.sceneEl.emit("plane-picked", { planeEl: this.aimedEl, handEl: null });
     else this.el.sceneEl.emit("info-close");
   },

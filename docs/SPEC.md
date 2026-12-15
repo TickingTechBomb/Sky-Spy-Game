@@ -65,6 +65,19 @@ Changed from the handoff on 2026-12-14: **no phone pairing or phone compass rela
 - **Recenter watch** (`js/recenter.js`): when the Quest recenters the view, the hand display says so for 20 seconds. If the Quest says how far it turned, north is turned back to match and you are asked to check it; otherwise you are asked to set north again.
 - **First run:** entering AR with no north set opens north setup (built in Milestone 0).
 - **Done when:** a first-time user can go from opening the address to calibrated live traffic by typing only an airport code or using "Use my location", and a recenter during use is noticed.
+- **Status (2026-12-15):** passed on Quest 3.
+
+## Milestone 4: prototype hardening (version 4)
+Changed from the handoff on 2026-12-15: **no analytics.** The version 3 rule stands; nothing about use is counted or sent.
+- **Settings panel** (`js/settings-panel.js`): the left grip (O on a keyboard) opens a card in front of you. Point and pull the trigger: Paths, Nearby distance (5, 10, 15 or 25 miles), Labels, Units (imperial or metric) and Sky (Passthrough, X-ray, Night). The trigger away from the card closes it. Choices are saved on the device.
+- **Units** (`js/units.js`): feet, mph and miles, or meters, km/h and kilometers, on labels, the info panel and the hand display. High planes stay flight levels (FL350).
+- **Performance:** already met. Glyphs are cheap flat cards (instancing not needed at 90 fps with 80 planes), paths share two meshes, labels are capped at 20, and fixed foveation is on (`foveationLevel: 1`).
+- **Recovery:** leaving AR cancels unsaved north setup and puts the binoculars and settings away; recenter watch reattaches on re-entry. With no internet, the hand display says so and the game asks again the moment the connection or the page comes back (unless the feed asked us to wait).
+- **Web app:** `manifest.webmanifest` and icons in `icons/` (our own drawing), so the Quest Browser can add Sky Spy to the library. No service worker, so updates always load fresh.
+- **Safety notice:** "For fun and learning only. Not for navigation or safety decisions." on the setup screen and the settings card.
+- **Private beta:** GitHub Pages (HTTPS) plus one passcode per tester. `docs/BETA.md` has the invite steps and the message to send.
+- **Shared cache check:** the Worker's `/health` (passcode required) saves and reads back a made-up value. The hand display shows "Shared cache: on" or "OFF". This settles the open question from Milestone 2.
+- **Done when:** a few Quest owners can open the address, set north and see live traffic without help.
 
 ---
 
