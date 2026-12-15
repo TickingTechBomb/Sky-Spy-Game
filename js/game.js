@@ -22,6 +22,7 @@ AFRAME.registerComponent("flying-plane", {
   init() {
     this.velocity = new THREE.Vector3();
     this.facing = new THREE.Vector3();
+    this.eye = new THREE.Vector3();
     this.aimed = false;
     this.label = null;   // made the first time this plane gets a label
     // Drawn models are for the binoculars. Only the closest planes get one, to keep the headset fast.
@@ -50,7 +51,6 @@ AFRAME.registerComponent("flying-plane", {
     this.scale = plane.displayScale || 1;
     this.el.object3D.scale.setScalar(this.scale);
     this.glyph.scale.setScalar(this.markerSize() / this.scale);   // same size on screen, near or far
-    this.glyph.material.rotation = glyphTurn(plane.position, this.facing);
     this.refreshColor();
     this.needsAiming = true;
   },
@@ -99,6 +99,7 @@ AFRAME.registerComponent("flying-plane", {
     if (this.needsAiming) {
       // Point the nose the way the plane is flying.
       object.lookAt(object.position.clone().add(this.facing));
+      aimGlyph(this.glyph, this.el.sceneEl.camera.getWorldPosition(this.eye), this.facing);
       this.needsAiming = false;
     }
     const seconds = Math.min(timeDelta / 1000, 0.1);   // skip big jumps after a pause

@@ -37,7 +37,7 @@ function glyphTexture(kind) {
   return glyphTextures[kind];
 }
 
-// White shape with a soft glow, nose pointing up. The sprite color tints it.
+// White shape with a soft glow, nose pointing up. The card color tints it.
 function drawGlyph(kind) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = GLYPH_PIXELS;
@@ -105,10 +105,15 @@ function drawDiamond(ctx) {
   ctx.fill();
 }
 
-// ---------- The glyph sprite ----------
+// ---------- The glyph card ----------
 
+// One flat square shared by every glyph.
+const GLYPH_SHAPE = new THREE.PlaneGeometry(1, 1);
+
+// A glyph is a flat card, not a sprite. A sprite always turns with your head,
+// so tilting your head would twist every plane away from its path.
 function makeGlyph(kind) {
-  const glyph = new THREE.Sprite(new THREE.SpriteMaterial({
+  const glyph = new THREE.Mesh(GLYPH_SHAPE, new THREE.MeshBasicMaterial({
     map: glyphTexture(kind), transparent: true, depthTest: false, depthWrite: false, fog: false,
   }));
   glyph.renderOrder = 900;   // on top of the dome and the paths
@@ -116,19 +121,22 @@ function makeGlyph(kind) {
   return glyph;
 }
 
-// Turn the glyph so its nose points the way the plane flies, as you see it.
-// position: the plane in the sky. facing: its direction of flight.
-// Gives back the sprite turn in radians (0 = nose up on your screen).
-function glyphTurn(position, facing) {
-  const look = new THREE.Vector3(position.x, position.y, position.z).normalize();
-  const up = new THREE.Vector3(0, 1, 0);
-  // "Up" on your screen when you look at the plane. Straight overhead, use north instead.
-  const screenUp = up.clone().addScaledVector(look, -up.dot(look));
-  if (screenUp.lengthSq() < 1e-6) screenUp.set(0, 0, -1).addScaledVector(look, look.z);
-  screenUp.normalize();
-  const screenRight = new THREE.Vector3().crossVectors(look, screenUp);
-  const fly = new THREE.Vector3(facing.x, facing.y, facing.z);
-  return Math.atan2(fly.dot(screenUp), fly.dot(screenRight)) - Math.PI / 2;
+// Turn the glyph card so it faces you and its nose points along the plane's path.
+// The turn is fixed in the sky, so it stays lined up when you tilt your head.
+// glyph: the card. eye: where you are. facing: the plane's direction of flight.
+function aimGlyph(glyph, eye, facing) {
+  const planeSpot = glyph.getWorldPosition(new THREE.Vector3());
+  const towardEye = new THREE.Vector3().subVectors(eye, planeSpot).normalize();
+  // The nose: the flight direction, flattened onto the card.
+  const nose = new THREE.Vector3(facing.x, facing.y, facing.z);
+  nose.addScaledVector(towardEye, -nose.dot(towardEye));
+  if (nose.lengthSq() < 1e-6) nose.set(0, 1, 0).addScaledVector(towardEye, -towardEye.y);   // flying straight at you
+  nose.normalize();
+  const side = new THREE.Vector3().crossVectors(nose, towardEye);
+  const turnInSky = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, nose, towardEye));
+  // The plane's own turn is already applied to the card, so take it back out first.
+  const parentTurn = glyph.parent.getWorldQuaternion(new THREE.Quaternion());
+  glyph.quaternion.copy(parentTurn.invert().multiply(turnInSky));
 }
 
 // ---------- Labels ----------
