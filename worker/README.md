@@ -47,8 +47,12 @@ When `worker/plane-proxy.js` changes, open the Worker in the Cloudflare dashboar
 ## Notes
 
 - The free feed (adsb.lol) allows about 500 requests a day for each server address.
-  The Worker reuses each answer for 15 seconds, and the game asks every 15 seconds
-  only while the page is showing. That is about two hours of play a day.
+  The Worker groups locations into tiles about 28 km across and shares each tile's
+  answer for 30 seconds. The game asks every 30 seconds only while the page is showing.
+  That is about four hours of play a day for one tile.
+- If adsb.lol fails, the Worker sends the last good answer for up to 5 minutes,
+  marked `stale`, so planes do not vanish at once. adsb.lol only ever sees the
+  middle of a tile, never the player's spot.
 - For more, request a free key at https://www.adsb.lol/mmb. In the Worker's
   **Settings**, then **Variables and Secrets**, add a secret named `ADSB_LOL_KEY`.
   Never put the key in this repository.

@@ -34,15 +34,27 @@ Conflicts to settle later:
 - **Status (2026-12-12):** passed on Quest 3. AR passthrough works after turning on A-Frame's AR button (`XRMode: xr`). North held after a second calibration; one shift is most likely a Quest recenter.
 
 ## Milestone 1: mock sky (version 4)
-- **Mock planes** (`js/planes-mock.js`): 80 made-up planes (`CONFIG.mockPlaneCount`) with real-looking reports: latitude, longitude, altitude, speed, track and climb. Some climb out of or descend into a pretend airport. Callsigns start with MCK or MOCK so nobody mistakes them for real flights. Used when no location or passcode is set, when the live feed fails, or with `?mock` in the address.
+- **Mock planes** (`js/planes-mock.js`): 80 made-up planes (`CONFIG.mockPlaneCount`) with real-looking reports: latitude, longitude, altitude, speed, track and climb. Some climb out of or descend into a pretend airport. Callsigns start with MCK or MOCK so nobody mistakes them for real flights. Used when no location is saved, or with `?mock` in the address. Since Milestone 2, live mode never fills in with mock planes.
 - **One pipeline** (`js/sky-traffic.js`): real and mock reports go through the same code into the sky. Up to `CONFIG.maxPlanes` (100) planes, closest first.
 - **Glyphs** (`js/sky-glyphs.js`) replace the rings: shapes for wide-body, jet, regional, turboprop, small plane, helicopter and unknown. Color shows altitude (mint low, cyan, blue, lavender high). Green when pointed at, amber once picked. Only the 12 closest planes (`CONFIG.maxModels`) build a drawn model, for the binoculars.
 - **Labels:** callsign, type and altitude (FL350 above 18,000 ft, arrows for climbing or descending). At most 10, 15 or 20 by density, closest first, skipping labels within 7 degrees of another. The picked plane always has one.
 - **Paths** (`js/sky-paths.js`): blue for the past, grey dashes for a straight-line guess of the future. Short paths show 1 minute each way. The picked plane shows 3 minutes back, 5 minutes ahead and marks at +1, +2 and +5 minutes. History lasts 3 minutes in memory only, never saved.
 - **Controls:** right thumbstick press (M) cycles paths Off, Selected, Nearby, All. Right grip (L) cycles labels Minimal, Normal, Detailed. Nearby means within `CONFIG.nearbyMiles` (15).
 - **Not yet:** hand pinch selection (controllers only for now), destination arcs, and smooth blending at each refresh (Milestone 2).
-- `js/planes-sim.js` (the old pretend planes) is no longer loaded. It stays until we decide to delete it.
 - **Done when:** with 50 to 100 mock planes on Quest 3, the sky is readable, paths do not turn into spaghetti, picking is obvious, and the frame rate holds near 72.
+- **Status (2026-12-14):** passed on Quest 3: 80 mock planes, not crowded, about 90 fps. After testing, paths became wider face-on strips (the picked plane's twice as wide), and glyphs became flat cards that keep their noses along their paths when you tilt your head.
+
+## Milestone 2: live aircraft (version 4)
+- **Shared tiles** (`worker/plane-proxy.js`): the Worker snaps each location to a tile a quarter degree across (about 28 km) and asks adsb.lol about everything within 36 nautical miles of the tile's middle. Everyone in a tile shares one answer for 30 seconds. adsb.lol sees only the tile's middle.
+- **Every answer** carries `center`, `radiusNm`, `generatedAt`, `provider`, `attribution`, `stale` and `aircraft`.
+- **Feed trouble:** if adsb.lol fails, the Worker sends its last good answer for up to 5 minutes, marked `stale`. With none saved, it passes on 429 (with `Retry-After`) or sends 502.
+- **The game asks every 30 seconds** (`CONFIG.livePollSeconds`). A plane's age counts from when the feed heard it, not from when we asked, so cached answers do not make planes jump.
+- **Smooth correction:** when new data arrives, a plane glides from where it was shown to its corrected spot over about 2 seconds (`CONFIG.blendSeconds`). A miss bigger than 10 degrees (`CONFIG.jumpDegrees`) jumps instead.
+- **Old planes:** a plane missing from an answer stays, fades after 45 seconds (`CONFIG.stalePlaneSeconds`), and goes after 90 (`CONFIG.oldestPlaneSeconds`). Its info panel says "last heard N s ago".
+- **Honest states** on the hand display: looking, real planes, no planes above your horizon, feed busy (waits as long as asked, at least 60 s), feed not answering (waits twice as long each time, up to 2 minutes), and feed slow (stale data). Live mode no longer fills in with mock planes.
+- **Data line** on the hand display: data age and "Plane data: adsb.lol (ODbL 1.0)".
+- **The Worker must be redeployed** (see `worker/README.md`). Until then, the game still works with the older Worker.
+- **Done when:** real planes around a mid-size airport appear in about the right part of the dome and move smoothly, without jumping at each refresh.
 
 ---
 

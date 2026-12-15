@@ -14,16 +14,27 @@
 // (one per person, separated by commas), never in this file or the page.
 // If that secret is missing, every request is turned away.
 //
-// Privacy: it keeps no records. It rounds the location to about
-// 1 km before asking adsb.lol, and it never stores where requests come from.
+// Tiles: it snaps each location to a grid square ("tile") about 28 km
+// across and asks adsb.lol about the whole square. Everyone in the same
+// square shares one answer for 30 seconds, which saves the feed's daily limit.
+// If the feed fails, it sends the last good answer for up to 5 minutes,
+// marked "stale", so planes do not vanish at once.
+//
+// Privacy: it keeps no records. adsb.lol only ever sees the middle of a
+// tile, never where you are, and the Worker never stores where requests come from.
 //
 // Plane data comes from adsb.lol under the Open Database License (ODbL 1.0).
 // Routes and aircraft details come from adsbdb.com.
 // ============================================================
 
 const FEED_URL = "https://api.adsb.lol/v2/point";
-const RADIUS_NM = 25;          // search radius in nautical miles (about 46 km)
-const CACHE_SECONDS = 15;      // reuse an answer for this long, to stay under the feed's daily limit
+const TILE_DEGREES = 0.25;     // tile size: a quarter degree, about 28 km north to south
+const NEAR_RADIUS_NM = 25;     // planes this close to any spot in a tile are included...
+const TILE_RADIUS_NM = 36;     // ...so we ask this far from the tile's middle (25 plus the middle-to-corner distance)
+const CACHE_SECONDS = 30;      // share an answer for this long, to stay under the feed's daily limit
+const LAST_GOOD_SECONDS = 300; // if the feed fails, send the last good answer, marked stale, for this long
+const PROVIDER = "adsb.lol";
+const ATTRIBUTION = "Plane data: adsb.lol (ODbL 1.0)";
 const INFO_CACHE_SECONDS = 3600;   // plane details rarely change, so keep them an hour
 const ADSBDB_URL = "https://api.adsbdb.com/v0";
 const USER_AGENT = "sky-spy-game";   // tells the data sites who is asking
@@ -78,7 +89,7 @@ function sameText(a, b) {
 
 // ---------- /planes: planes near a place ----------
 
-// Read and round the location. Two decimals is about 1 km.
+// Read the location and snap it to the middle of its tile.
 function readPlace(url) {
   const latText = url.searchParams.get("lat");
   const lonText = url.searchParams.get("lon");
@@ -87,23 +98,84 @@ function readPlace(url) {
   const lon = Number(lonText);
   const valid = Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
   if (!valid) return null;
-  return { lat: lat.toFixed(2), lon: lon.toFixed(2) };
+  return { lat: tileMiddle(lat), lon: tileMiddle(lon) };
+}
+
+function tileMiddle(degrees) {
+  return ((Math.floor(degrees / TILE_DEGREES) + 0.5) * TILE_DEGREES).toFixed(3);
 }
 
 async function getPlanes(place, env, ctx) {
-  const cacheKey = new Request(`https://cache.sky-spy/planes/${place.lat}/${place.lon}`);
   const cache = typeof caches !== "undefined" ? caches.default : null;
-  const saved = cache && (await cache.match(cacheKey));
+  const freshKey = new Request(`https://cache.sky-spy/tile/${place.lat}/${place.lon}`);
+  const lastGoodKey = new Request(`https://cache.sky-spy/tile-last-good/${place.lat}/${place.lon}`);
+  const saved = cache && (await cache.match(freshKey));
   if (saved) return saved;
 
+  const feed = await askFeed(place, env);
+  if (feed.error) {
+    const stale = cache && (await staleCopy(cache, lastGoodKey, feed.error));
+    return stale || feedError(feed);
+  }
+
+  const response = jsonResponse(tileAnswer(place, feed.aircraft, false), 200);
+  if (cache) {
+    ctx.waitUntil(cache.put(freshKey, withCacheTime(response.clone(), CACHE_SECONDS)));
+    ctx.waitUntil(cache.put(lastGoodKey, withCacheTime(response.clone(), LAST_GOOD_SECONDS)));
+  }
+  return response;
+}
+
+// Ask adsb.lol about one tile. Gives back { aircraft } or { error, status, retryAfter }.
+async function askFeed(place, env) {
   const headers = { "User-Agent": USER_AGENT };
   if (env && env.ADSB_LOL_KEY) headers["x-api-key"] = env.ADSB_LOL_KEY;   // optional free key
-  const answer = await fetch(`${FEED_URL}/${place.lat}/${place.lon}/${RADIUS_NM}`, { headers });
-  if (!answer.ok) return jsonResponse({ error: "Plane feed said " + answer.status }, answer.status === 429 ? 429 : 502);
+  let answer;
+  try {
+    answer = await fetch(`${FEED_URL}/${place.lat}/${place.lon}/${TILE_RADIUS_NM}`, { headers });
+  } catch (error) {
+    return { error: "Plane feed is not answering", status: 502 };   // no network, or the feed is down
+  }
+  if (!answer.ok) {
+    return { error: "Plane feed said " + answer.status, status: answer.status, retryAfter: answer.headers.get("Retry-After") };
+  }
   const feed = await answer.json();
-  const response = jsonResponse({ planes: (feed.ac || []).map(trimPlane).filter(Boolean), time: Date.now() }, 200);
-  response.headers.set("Cache-Control", `public, max-age=${CACHE_SECONDS}`);
-  if (cache) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return { aircraft: (feed.ac || []).map(trimPlane).filter(Boolean) };
+}
+
+// Every answer says where it is from, when it was made, and whether it is old.
+function tileAnswer(place, aircraft, stale) {
+  return {
+    center: { lat: Number(place.lat), lon: Number(place.lon) },
+    radiusNm: TILE_RADIUS_NM,
+    nearRadiusNm: NEAR_RADIUS_NM,
+    generatedAt: new Date().toISOString(),
+    provider: PROVIDER,
+    attribution: ATTRIBUTION,
+    stale: stale,
+    aircraft: aircraft,
+  };
+}
+
+// The last good answer, marked stale, or null if there is none.
+// Its generatedAt stays the old time, so the game knows how old the planes are.
+async function staleCopy(cache, lastGoodKey, error) {
+  const lastGood = await cache.match(lastGoodKey);
+  if (!lastGood) return null;
+  const body = await lastGood.json();
+  return jsonResponse({ ...body, stale: true, error: error }, 200);
+}
+
+// No last good answer: pass on "too many asks" (429) so the game waits, otherwise 502.
+function feedError(feed) {
+  const busy = feed.status === 429;
+  const response = jsonResponse({ error: feed.error, provider: PROVIDER, attribution: ATTRIBUTION }, busy ? 429 : 502);
+  if (busy && feed.retryAfter) response.headers.set("Retry-After", feed.retryAfter);
+  return response;
+}
+
+function withCacheTime(response, seconds) {
+  response.headers.set("Cache-Control", `public, max-age=${seconds}`);
   return response;
 }
 
@@ -140,6 +212,7 @@ function withCors(response, origin) {
   if (ALLOWED_ORIGINS.includes(origin)) copy.headers.set("Access-Control-Allow-Origin", origin);
   copy.headers.set("Access-Control-Allow-Methods", "GET, OPTIONS");
   copy.headers.set("Access-Control-Allow-Headers", PASSCODE_HEADER);
+  copy.headers.set("Access-Control-Expose-Headers", "Retry-After");   // so the game can read how long to wait
   copy.headers.set("Access-Control-Max-Age", "86400");   // browsers ask about the header once a day
   // The Worker's own cache (above) shares answers between asks. Browsers must not
   // keep a copy, so a passcode-checked answer never shows up later without one.

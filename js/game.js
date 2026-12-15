@@ -16,11 +16,15 @@ function choosePlaneSource() {
 
 // Glyphs, labels and paths live on their own layer, which the binocular camera does not film.
 const MARKER_LAYER = 5;
+const STALE_OPACITY = 0.35;   // how see-through a plane looks once its data is old
 
 // ---------- flying-plane: one plane moving across the sky ----------
 AFRAME.registerComponent("flying-plane", {
   init() {
     this.velocity = new THREE.Vector3();
+    this.spot = new THREE.Vector3();    // where the data says the plane is now
+    this.drift = new THREE.Vector3();   // the gap between where we show it and that spot; fades to nothing
+    this.placed = false;
     this.facing = new THREE.Vector3();
     this.eye = new THREE.Vector3();
     this.aimed = false;
@@ -44,7 +48,9 @@ AFRAME.registerComponent("flying-plane", {
   // The plane source sent a fresh position and speed.
   updateFromSource(plane) {
     this.el.planeData = plane;
-    this.el.object3D.position.set(plane.position.x, plane.position.y, plane.position.z);
+    this.spot.set(plane.position.x, plane.position.y, plane.position.z);
+    this.startGlide();
+    this.el.object3D.position.copy(this.spot).add(this.drift);
     this.velocity.set(plane.velocity.x, plane.velocity.y, plane.velocity.z);
     // Real planes say which way their nose points. Pretend planes point where they fly.
     this.facing.copy(plane.facing || plane.velocity);
@@ -52,7 +58,30 @@ AFRAME.registerComponent("flying-plane", {
     this.el.object3D.scale.setScalar(this.scale);
     this.glyph.scale.setScalar(this.markerSize() / this.scale);   // same size on screen, near or far
     this.refreshColor();
+    this.refreshFade();
     this.needsAiming = true;
+  },
+
+  // New data rarely matches our guess exactly. Instead of jumping, the plane
+  // keeps showing where it was and glides to the new spot (see tick).
+  // A big miss (or the very first spot) is shown straight away.
+  startGlide() {
+    const shown = this.el.object3D.position;
+    this.drift.subVectors(shown, this.spot);
+    const missDegrees = THREE.MathUtils.radToDeg(this.drift.length() / this.spot.length());
+    if (!this.placed || missDegrees > CONFIG.jumpDegrees) this.drift.set(0, 0, 0);
+    this.placed = true;
+  },
+
+  // Planes we have not heard from in a while fade, because their spot is only a guess.
+  refreshFade() {
+    const opacity = this.fadeOpacity();
+    this.glyph.material.opacity = opacity;
+    if (this.label) this.label.material.opacity = opacity;
+  },
+
+  fadeOpacity() {
+    return this.el.planeData.dataAgeSeconds > CONFIG.stalePlaneSeconds ? STALE_OPACITY : 1;
   },
 
   // How wide the glyph is, in meters, at the plane's distance.
@@ -88,6 +117,7 @@ AFRAME.registerComponent("flying-plane", {
     }
     this.label.visible = show;
     if (!show) return;
+    this.label.material.opacity = this.fadeOpacity();   // the glyph may not be made yet, so only the label
     const width = this.el.object3D.position.length() * LABEL_SIZE / this.scale;
     this.label.scale.set(width, width * LABEL_HEIGHT / LABEL_WIDTH, 1);
     paintLabel(this.label, labelLines(this.el.planeData, SkyView.labelDensity), this.currentColor());
@@ -103,7 +133,9 @@ AFRAME.registerComponent("flying-plane", {
       this.needsAiming = false;
     }
     const seconds = Math.min(timeDelta / 1000, 0.1);   // skip big jumps after a pause
-    object.position.addScaledVector(this.velocity, seconds);
+    this.spot.addScaledVector(this.velocity, seconds);
+    this.drift.multiplyScalar(Math.exp(-3 * seconds / CONFIG.blendSeconds));   // 95% gone after blendSeconds
+    object.position.copy(this.spot).add(this.drift);
   },
 });
 

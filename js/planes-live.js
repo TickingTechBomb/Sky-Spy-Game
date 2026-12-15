@@ -1,38 +1,94 @@
 // ============================================================
 // LIVE PLANE SOURCE: real planes flying near you right now.
-// It asks our plane proxy (see worker/) every few seconds. Between
-// answers, it moves each plane forward using its speed, direction and
-// climb rate ("dead reckoning"), so the planes glide smoothly.
-// If the proxy fails or no planes are nearby, it uses mock planes.
-// sky-traffic.js turns each report into a plane in our sky.
+// It asks our plane proxy (see worker/) every 30 seconds. Between
+// answers, sky-traffic.js moves each plane forward using its speed,
+// direction and climb rate ("dead reckoning"), so the planes glide.
+//
+// It tells the truth about the data:
+// - A plane missing from one answer stays for a while, then fades
+//   (CONFIG.stalePlaneSeconds) and disappears (CONFIG.oldestPlaneSeconds).
+// - If the feed fails or is busy, it keeps the planes it has, says so,
+//   and waits longer before asking again.
+// - If no planes are near you, the sky stays empty. Mock planes only
+//   show with ?mock in the address or with no saved location.
 //
 // Plane data: adsb.lol, Open Database License (ODbL 1.0).
 // ============================================================
 
-const OLDEST_DATA_SECONDS = 60;  // forget a plane we have not heard about for this long
+const LONGEST_WAIT_SECONDS = 120;   // the most we wait between asks after errors
+const BUSY_WAIT_SECONDS = 60;       // the least we wait after the feed says "too many asks"
+const DEFAULT_ATTRIBUTION = "Plane data: adsb.lol (ODbL 1.0)";
 
 const LivePlaneSource = (function () {
-  let feedPlanes = [];      // the latest real planes from the proxy
-  let lastAskTime = 0;
+  let reports = {};            // the latest report for each plane, found by hex code
+  let nextAskTime = 0;         // when we may ask the proxy again
+  let failures = 0;            // errors in a row, to wait longer each time
+  let answered = false;        // true once the proxy has answered at least once
+  let dataTime = 0;            // when the feed made its latest answer
+  let attribution = DEFAULT_ATTRIBUTION;
+  let problem = "";            // what is wrong with the feed right now, or ""
   let status = "Looking for real planes...";
   let passcodeRejected = false;  // true after the proxy turns our passcode down
 
-  // Ask the proxy for planes, but not more often than livePollSeconds.
-  async function askProxyIfDue(place) {
-    const now = Date.now();
+  // Ask the proxy for planes, if it is time.
+  async function askProxyIfDue(place, now) {
     if (document.hidden) return;   // page not showing: do not use up the daily limit
-    if (now - lastAskTime < CONFIG.livePollSeconds * 1000) return;
-    lastAskTime = now;
+    if (now < nextAskTime) return;
+    nextAskTime = now + CONFIG.livePollSeconds * 1000;
     const url = `${CONFIG.liveDataUrl}?lat=${place.lat.toFixed(2)}&lon=${place.lon.toFixed(2)}`;
     const answer = await fetch(url, { headers: passcodeHeaders() });
     if (answer.status === 401) {
       passcodeRejected = true;   // stop asking until a new passcode is saved
       return;
     }
+    if (answer.status === 429) return waitBecauseBusy(answer, now);
     if (!answer.ok) throw new Error("The plane proxy said " + answer.status);
-    const data = await answer.json();
-    feedPlanes = (data.planes || []).map((plane) => ({ ...plane, heardAt: now - plane.seenSecondsAgo * 1000 }));
-    feedPlanes.forEach((report) => TrackHistory.remember(report));   // for the blue trails
+    takeAnswer(await answer.json(), now);
+  }
+
+  // The feed has had too many asks. Wait as long as it says, and at least a minute.
+  function waitBecauseBusy(answer, now) {
+    const askedWait = Number(answer.headers.get("Retry-After")) || 0;
+    const waitSeconds = Math.max(askedWait, BUSY_WAIT_SECONDS);
+    nextAskTime = now + waitSeconds * 1000;
+    problem = `Plane feed is busy. Trying again in ${waitSeconds} s`;
+  }
+
+  // Something went wrong. Wait twice as long each time, up to two minutes.
+  function waitAfterError(error, now) {
+    console.warn("Real planes are not available:", error.message);
+    failures += 1;
+    const waitSeconds = Math.min(CONFIG.livePollSeconds * 2 ** failures, LONGEST_WAIT_SECONDS);
+    nextAskTime = now + waitSeconds * 1000;
+    problem = "Plane feed is not answering";
+  }
+
+  // Read the proxy's answer. Older Workers send "planes" and "time";
+  // newer ones send "aircraft", "generatedAt", "attribution" and "stale".
+  function takeAnswer(data, now) {
+    const made = Date.parse(data.generatedAt) || data.time || now;
+    dataTime = Math.min(made, now);   // a clock a little ahead must not make data from the future
+    attribution = data.attribution || DEFAULT_ATTRIBUTION;
+    failures = 0;
+    answered = true;
+    problem = data.stale ? "Plane feed is slow. These planes may be old" : "";
+    for (const plane of data.aircraft || data.planes || []) {
+      remember({ ...plane, heardAt: dataTime - (plane.seenSecondsAgo || 0) * 1000 });
+    }
+  }
+
+  // Keep the newest report for each plane, and add it to its blue trail.
+  function remember(report) {
+    const known = reports[report.hex];
+    if (known && known.heardAt >= report.heardAt) return;   // we already have newer news
+    reports[report.hex] = report;
+    TrackHistory.remember(report);
+  }
+
+  function forgetOldPlanes(now) {
+    for (const hex of Object.keys(reports)) {
+      if (now - reports[hex].heardAt > CONFIG.oldestPlaneSeconds * 1000) delete reports[hex];
+    }
   }
 
   // Text explaining what is wrong with the passcode, or "" if nothing is.
@@ -42,8 +98,13 @@ const LivePlaneSource = (function () {
     return "";
   }
 
-  function freshPlanes(now) {
-    return feedPlanes.filter((plane) => (now - plane.heardAt) / 1000 < OLDEST_DATA_SECONDS);
+  // One honest line about the planes in the sky.
+  function describe(count) {
+    if (problem && count === 0) return problem + ".";
+    if (problem) return `${problem}. ${count} planes shown from older data.`;
+    if (!answered) return "Looking for real planes...";
+    if (count === 0) return "No real planes above your horizon right now.";
+    return `Real planes in your sky: ${count}`;
   }
 
   return {
@@ -55,30 +116,33 @@ const LivePlaneSource = (function () {
         status = "No location saved. Showing mock planes.";
         return MockPlaneSource.getPlanes();
       }
-      const problem = passcodeProblem();
-      if (problem) {
-        status = problem;   // no passcode, or a wrong one: no planes at all
+      status = passcodeProblem();
+      if (status) return [];   // no passcode, or a wrong one: no planes at all
+      const now = Date.now();
+      try {
+        await askProxyIfDue(place, now);
+      } catch (error) {
+        waitAfterError(error, now);
+      }
+      if (passcodeRejected) {
+        status = passcodeProblem();   // the proxy just said no
         return [];
       }
-      try {
-        await askProxyIfDue(place);
-      } catch (error) {
-        console.warn("Real planes are not available:", error.message);
-        feedPlanes = [];
-      }
-      if (passcodeRejected) return [];   // the proxy just said no
-      const now = Date.now();
-      const planes = reportsToGamePlanes(freshPlanes(now), place, now, true);
-      if (planes.length === 0) {
-        status = "No real planes right now. Showing mock planes.";
-        return MockPlaneSource.getPlanes();
-      }
-      status = `Real planes in your sky: ${planes.length}`;
+      forgetOldPlanes(now);
+      const planes = reportsToGamePlanes(Object.values(reports), place, now, true);
+      status = describe(planes.length);
       return planes;
     },
 
     getStatus() {
       return status;
+    },
+
+    // How old the feed's latest answer is, and where the data comes from.
+    getDataLine() {
+      if (!answered) return attribution;
+      const ageSeconds = Math.round((Date.now() - dataTime) / 1000);
+      return `Data age: ${ageSeconds} s   ${attribution}`;
     },
   };
 })();

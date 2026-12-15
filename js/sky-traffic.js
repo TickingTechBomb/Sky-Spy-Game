@@ -235,6 +235,7 @@ function toGamePlane(report, place, now, isLive) {
     displayScale: sky.shrink * CONFIG.liveSizeBoost,
     source: isLive ? "live" : "mock",
     trueDistance: sky.trueDistance,   // meters away in real life
+    dataAgeSeconds: Math.max(0, (now - report.heardAt) / 1000),   // since the plane last reported
     traffic: facts,                   // altitude, speed and route for labels and the panel
     live: isLive ? facts : undefined, // only real planes can be looked up online
     paths: buildPaths(report, place, now, northTurn),

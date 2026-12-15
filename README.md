@@ -62,7 +62,7 @@ Open `js/config.js`. It has how close the laser snaps, how far away the info pan
 | --- | --- |
 | `index.html` | The 3D scene: sky, grass, runway, trees, compass and player |
 | `js/config.js` | Settings you can change |
-| `js/planes-sim.js` | The pretend plane source |
+| `js/planes-mock.js` | Mock planes for testing (add `?mock` to the address) |
 | `js/planes-live.js` | The real plane source, through the plane proxy |
 | `js/location.js` | The "Where are you?" screen and the compass |
 | `js/sky-math.js` | Turns a real plane's latitude, longitude and height into a spot in our sky |

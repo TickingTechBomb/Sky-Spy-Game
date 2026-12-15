@@ -91,7 +91,11 @@ const CONFIG = {
   // "https://sky-spy-planes.example.workers.dev/planes". Leave it empty for pretend planes only.
   liveDataUrl: "https://sky-spy-planes.planegame.workers.dev/planes",
   liveInfoUrl: "https://sky-spy-planes.planegame.workers.dev/info",   // route, make and model for one plane
-  livePollSeconds: 15,  // how often to ask for real planes (the free feed allows about 500 asks a day)
+  livePollSeconds: 30,  // how often to ask for real planes (the Worker shares each answer for 30 seconds)
+  stalePlaneSeconds: 45,  // a plane not heard from for this long fades: its spot is a guess
+  oldestPlaneSeconds: 90, // and disappears after this long
+  blendSeconds: 2,        // a plane glides to its corrected spot over about this long
+  jumpDegrees: 10,        // ...unless it is this far off; then it jumps straight there
   skyDomeRadius: 350,   // real planes farther than this are shown at this distance, shrunk to match
   liveSizeBoost: 3,     // real planes look tiny! 1 = true size, 3 = three times bigger
   unknownTypeStars: 2,   // stars for real plane types that are not in the list above

@@ -168,11 +168,17 @@ function describePlane(plane, info) {
     airline: (route && route.airline) || plane.airline,
     flight: flightLabel(plane),
     model: aircraftName(aircraft) || plane.model,
-    registration: plane.tailNumber,
+    registration: plane.tailNumber + staleText(plane),
     altitude: Math.round(planeAltitudeFeet(plane)).toLocaleString("en-US") + " ft",
     speed: Math.round(planeSpeedMph(plane)).toLocaleString("en-US") + " mph",
     route: routeText(plane, info),
   };
+}
+
+// Old data says so, with its age.
+function staleText(plane) {
+  if (!(plane.dataAgeSeconds > CONFIG.stalePlaneSeconds)) return "";
+  return `   (last heard ${Math.round(plane.dataAgeSeconds)} s ago)`;
 }
 
 function aircraftName(aircraft) {

@@ -219,6 +219,7 @@ AFRAME.registerComponent("sky-controls", {
     lines.push(SkyView.hudText());
     const game = this.el.components["sky-spy-game"];
     if (game && game.planeSource.getStatus) lines.push(game.planeSource.getStatus());
+    if (game && game.planeSource.getDataLine) lines.push(game.planeSource.getDataLine());
     if (CONFIG.showFrameRate) lines.push(this.frameCounter.text());
     return lines;
   },
