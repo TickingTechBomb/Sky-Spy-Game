@@ -56,7 +56,7 @@ Conflicts to settle later:
 - **The Worker must be redeployed** (see `worker/README.md`). Until then, the game still works with the older Worker.
 - **Done when:** real planes around a mid-size airport appear in about the right part of the dome and move smoothly, without jumping at each refresh.
 - **Status (2026-12-14):** passed on Quest 3 with the new Worker deployed: planes glide smoothly at each refresh.
-- **Open question:** Cloudflare's documents disagree on whether the Worker cache works on a `workers.dev` address. If it does not, tiles are not shared and each ask counts against the feed's daily limit. Check before inviting more people.
+- **Settled (2026-12-15):** the Worker cache does work on our `workers.dev` address. The hand display showed "Shared cache: on", so players in the same tile share one answer every 30 seconds.
 
 ## Milestone 3: location and recalibration (version 4)
 Changed from the handoff on 2026-12-14: **no phone pairing or phone compass relay.** The location stays only on the device, so nothing about where you are passes through the Worker beyond the rounded ask for planes.
