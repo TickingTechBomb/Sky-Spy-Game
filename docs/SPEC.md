@@ -78,6 +78,7 @@ Changed from the handoff on 2026-12-15: **no analytics.** The version 3 rule sta
 - **Private beta:** GitHub Pages (HTTPS) plus one passcode per tester. `docs/BETA.md` has the invite steps and the message to send.
 - **Shared cache check:** the Worker's `/health` (passcode required) saves and reads back a made-up value. The hand display shows "Shared cache: on" or "OFF". This settles the open question from Milestone 2.
 - **Done when:** a few Quest owners can open the address, set north and see live traffic without help.
+- **Status (2026-12-15):** passed on Quest 3: settings panel, units, sky mode and Wi-Fi recovery work, and the shared cache is on. Next: invite a few testers (`docs/BETA.md`).
 
 ---
 
