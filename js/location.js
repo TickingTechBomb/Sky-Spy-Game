@@ -3,6 +3,8 @@
 // It is saved only on this device (in the browser's storage).
 // It is never put in the code or sent anywhere except, rounded to
 // about 1 km, to our plane proxy to ask which planes are nearby.
+// The proxy keeps no records and asks the feed only about a 28 km tile.
+// Saved places (js/place-search.js) stay on this device too.
 //
 // The passcode for real planes is saved here too. Only people you give
 // a passcode to can see real planes.
@@ -27,7 +29,7 @@ function readNumber(key) {
 }
 
 const PlayerLocation = {
-  // Gives back { lat, lon, groundMeters } or null if not set.
+  // Gives back { lat, lon, groundMeters, placeName } or null if not set.
   get() {
     try {
       const saved = JSON.parse(localStorage.getItem(LOCATION_KEY));
@@ -46,6 +48,12 @@ const PlayerLocation = {
       console.warn("Could not save the location:", error);
       return false;
     }
+  },
+
+  // The saved place we are at, or "" if the numbers were typed or found.
+  placeName() {
+    const place = this.get();
+    return (place && place.placeName) || "";
   },
 
   // Which way is north, in degrees (the dome's turn). 0 until it is set.
@@ -109,6 +117,10 @@ const LocationScreen = {
     document.querySelector("#save-location").addEventListener("click", () => this.saveTyped());
     document.querySelector("#pretend-planes").addEventListener("click", () => this.hide());
     document.querySelector("#change-location").addEventListener("click", () => this.show());
+    document.querySelector("#airport-input").addEventListener("input", (event) => this.showAirports(event.target.value));
+    document.querySelector("#use-place").addEventListener("click", () => this.usePlace());
+    document.querySelector("#delete-place").addEventListener("click", () => this.deletePlace());
+    this.fillPlaces();
     const place = PlayerLocation.get();
     if (place) this.fillIn(place);
     // Older versions saved north inside the location. Move it to its own spot once.
@@ -132,6 +144,63 @@ const LocationScreen = {
     document.querySelector("#lat-input").value = place.lat;
     document.querySelector("#lon-input").value = place.lon;
     document.querySelector("#ground-input").value = place.groundMeters || 0;
+    document.querySelector("#place-name").value = place.placeName || "";
+  },
+
+  // ---------- Airport search ----------
+
+  showAirports(text) {
+    const list = document.querySelector("#airport-results");
+    list.replaceChildren();
+    for (const airport of searchAirports(text)) {
+      const button = document.createElement("button");
+      button.textContent = airportLabel(airport);
+      button.addEventListener("click", () => this.pickAirport(airport));
+      list.appendChild(button);
+    }
+  },
+
+  pickAirport(airport) {
+    this.fillIn({ lat: airport.lat, lon: airport.lon, groundMeters: airport.groundMeters, placeName: "" });
+    document.querySelector("#airport-results").replaceChildren();
+    document.querySelector("#airport-input").value = airport.code;
+    this.status.textContent = `Using ${airport.code} ${airport.name}. This is approximate: ` +
+      "planes may sit a little off if you are more than a few miles away. Press Save.";
+  },
+
+  // ---------- Saved places ----------
+
+  fillPlaces() {
+    const select = document.querySelector("#place-select");
+    const places = SavedPlaces.list();
+    select.replaceChildren(new Option(places.length ? "Choose a place" : "No saved places yet", ""));
+    for (const place of places) select.appendChild(new Option(place.name, place.name));
+    select.value = PlayerLocation.placeName();
+  },
+
+  // Use a saved place, with its own north setting, and start again.
+  usePlace() {
+    const place = SavedPlaces.find(document.querySelector("#place-select").value);
+    if (!place) {
+      this.status.textContent = "Choose a saved place first.";
+      return;
+    }
+    const passcode = document.querySelector("#passcode-input").value.trim();
+    const { lat, lon, groundMeters } = place;
+    if (!PlayerLocation.save({ lat, lon, groundMeters, placeName: place.name }) || !Passcode.save(passcode)) {
+      this.status.textContent = "This browser would not save it.";
+      return;
+    }
+    if (Number.isFinite(place.northTurn)) PlayerLocation.saveNorthTurn(place.northTurn);
+    window.location.reload();
+  },
+
+  deletePlace() {
+    const name = document.querySelector("#place-select").value;
+    if (!name) return;
+    SavedPlaces.remove(name);
+    this.fillPlaces();
+    this.status.textContent = `Deleted "${name}" from this device.`;
   },
 
   // The browser asks you first. On a headset, the location comes from Wi-Fi, so it may be rough.
@@ -159,6 +228,16 @@ const LocationScreen = {
     this.status.textContent = "Found you! Check the numbers, then press Save.";
   },
 
+  // If a name was typed, keep these numbers as a saved place, with the current north.
+  // Gives back the name, or "" if none.
+  saveNamedPlace(lat, lon, groundMeters) {
+    const name = document.querySelector("#place-name").value.trim();
+    if (!name) return "";
+    const northTurn = PlayerLocation.hasNorth() ? PlayerLocation.northTurn() : null;
+    SavedPlaces.save({ name, lat, lon, groundMeters, northTurn });
+    return name;
+  },
+
   saveTyped() {
     const latText = document.querySelector("#lat-input").value.trim();
     const lonText = document.querySelector("#lon-input").value.trim();
@@ -171,7 +250,8 @@ const LocationScreen = {
       return;
     }
     const passcode = document.querySelector("#passcode-input").value.trim();
-    const saved = PlayerLocation.save({ lat, lon, groundMeters }) && Passcode.save(passcode);
+    const placeName = this.saveNamedPlace(lat, lon, groundMeters);
+    const saved = PlayerLocation.save({ lat, lon, groundMeters, placeName }) && Passcode.save(passcode);
     if (!saved) {
       this.status.textContent = "This browser would not save it, so real planes cannot start.";
       return;

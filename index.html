@@ -15,6 +15,9 @@
   <script src="js/plane-drawing.js"></script>
   <script src="js/sky-math.js"></script>
   <script src="js/location.js"></script>
+  <script src="js/airports-data.js"></script>
+  <script src="js/place-search.js"></script>
+  <script src="js/recenter.js"></script>
   <script src="js/sky-traffic.js"></script>
   <script src="js/planes-mock.js"></script>
   <script src="js/planes-live.js"></script>
@@ -35,9 +38,10 @@
       background: rgba(20, 60, 110, 0.85); font-family: sans-serif; color: #fff;
     }
     #location-panel[hidden] { display: none; }
-    #location-panel .box { background: #1c64cf; padding: 24px; border-radius: 14px; max-width: 420px; }
+    #location-panel .box { background: #1c64cf; padding: 24px; border-radius: 14px; max-width: 420px; max-height: 92vh; overflow-y: auto; }
     #location-panel label { display: block; margin: 10px 0 4px; }
-    #location-panel input { width: 100%; padding: 8px; font-size: 18px; box-sizing: border-box; }
+    #location-panel input, #location-panel select { width: 100%; padding: 8px; font-size: 18px; box-sizing: border-box; }
+    #airport-results button { display: block; width: 100%; margin: 4px 0 0; text-align: left; font-size: 14px; }
     #location-panel button, #change-location { margin: 12px 6px 0 0; padding: 10px 14px; font-size: 16px; border: 0; border-radius: 8px; cursor: pointer; }
     #location-panel .small { font-size: 13px; opacity: 0.85; }
     #change-location { position: fixed; left: 12px; bottom: 12px; z-index: 5; }
@@ -60,6 +64,13 @@
     <div class="box">
       <h2>Where are you?</h2>
       <p>Tell the game where you are so real planes show up in the right spot. Your location stays on this device.</p>
+      <label for="place-select">Saved places</label>
+      <select id="place-select"></select>
+      <button id="use-place">Use this place</button>
+      <button id="delete-place">Delete it</button>
+      <label for="airport-input">Find an airport (code or city)</label>
+      <input id="airport-input" type="text" autocomplete="off" placeholder="like ORD or Chicago">
+      <div id="airport-results"></div>
       <button id="use-my-location">Use my location</button>
       <label for="lat-input">Latitude</label>
       <input id="lat-input" type="number" step="0.0001" placeholder="like 41.98">
@@ -69,10 +80,12 @@
       <input id="ground-input" type="number" step="1" value="0">
       <label for="passcode-input">Passcode for real planes</label>
       <input id="passcode-input" type="password" autocomplete="off" placeholder="Ask the owner for one">
+      <label for="place-name">Name this place to save it (optional, stays on this device)</label>
+      <input id="place-name" type="text" autocomplete="off" placeholder="like Back yard">
       <p id="location-status" class="small"></p>
       <button id="save-location">Save</button>
       <button id="pretend-planes">Mock planes only</button>
-      <p class="small">Press the AR button (bottom right, left of the VR button) to see planes over your real room. VR shows the pretend airfield instead. The first time, you set north: hold a trigger and sweep the dome until N points north (a phone compass helps), then press A. Press the left thumbstick to set it again (C on a keyboard).</p>
+      <p class="small">Press the AR button (bottom right, left of the VR button) to see planes over your real room. VR shows the pretend airfield instead. The first time, you set north: hold a trigger and sweep the dome until N points north (a phone compass helps), then press A. Press the left thumbstick to set it again (C on a keyboard). Each saved place remembers its own north. If the Quest recenters your view, the hand display tells you to check north.</p>
       <p class="small">Blue lines show where a plane has been. Grey dashes are a straight-line guess of where it is going, not its real route. Press the right thumbstick for path settings (M) and the right grip for label settings (L).</p>
       <p class="small">Real plane data from adsb.lol (Open Database License). Routes and aircraft details from adsbdb.com.</p>
     </div>
@@ -89,6 +102,7 @@
     sky-spy-game
     sky-controls
     sky-view-controls
+    recenter-watch
     xr-mode-ui="XRMode: xr; enterAREnabled: true; enterVREnabled: true"
     renderer="antialias: true; foveationLevel: 1"
     fog="type: linear; color: #d3e8f6; near: 220; far: 950"

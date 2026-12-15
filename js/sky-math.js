@@ -106,3 +106,12 @@ function placeOnSkyDome(world) {
     shrink: shrink,
   };
 }
+
+// The Quest was recentered: the room's "forward" turned under us.
+// orientation: how the new forward is turned from the old one ({ x, y, z, w }).
+// Gives back the north setting that keeps north pointing the same real way.
+function northAfterRecenter(northTurn, orientation) {
+  const { x, y, z, w } = orientation;
+  const turnRadians = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));   // the turn around "up"
+  return wrapDegrees(northTurn - toDegrees(turnRadians));
+}

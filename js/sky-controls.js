@@ -127,6 +127,7 @@ AFRAME.registerComponent("sky-controls", {
     this.setMouseLook(true);
     this.dome().setCalibrating(false);
     PlayerLocation.saveNorthTurn(this.northTurn);
+    SavedPlaces.updateNorth(PlayerLocation.placeName(), this.northTurn);   // this place remembers it
     this.el.emit("north-changed");   // real planes move to match
     Effects.vibrate(document.querySelector("#right-hand"), 0.6, 80);
   },
@@ -215,6 +216,9 @@ AFRAME.registerComponent("sky-controls", {
       lines.push("SETTING NORTH: hold trigger and sweep the N line to north.");
       lines.push("Stick flick: 1 or 5 degrees.  A: north is set.");
     }
+    const recenter = this.el.components["recenter-watch"];
+    const recenterNote = recenter ? recenter.currentNote() : "";
+    if (recenterNote) lines.push(recenterNote);
     lines.push(`${this.presetName()}   (stick up/down, X, B)`);
     lines.push(SkyView.hudText());
     const game = this.el.components["sky-spy-game"];

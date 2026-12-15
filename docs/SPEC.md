@@ -55,6 +55,16 @@ Conflicts to settle later:
 - **Data line** on the hand display: data age and "Plane data: adsb.lol (ODbL 1.0)".
 - **The Worker must be redeployed** (see `worker/README.md`). Until then, the game still works with the older Worker.
 - **Done when:** real planes around a mid-size airport appear in about the right part of the dome and move smoothly, without jumping at each refresh.
+- **Status (2026-12-14):** passed on Quest 3 with the new Worker deployed: planes glide smoothly at each refresh.
+- **Open question:** Cloudflare's documents disagree on whether the Worker cache works on a `workers.dev` address. If it does not, tiles are not shared and each ask counts against the feed's daily limit. Check before inviting more people.
+
+## Milestone 3: location and recalibration (version 4)
+Changed from the handoff on 2026-12-14: **no phone pairing or phone compass relay.** The location stays only on the device, so nothing about where you are passes through the Worker beyond the rounded ask for planes.
+- **Airport search** (`js/place-search.js`, `js/airports-data.js`): type an airport code (ORD or KORD) or a city and pick from the list. It fills latitude, longitude and ground height, and says the spot is approximate. The list holds 4,576 public airports from OurAirports (public domain): every large airport and every medium airport with a passenger code. Searching never leaves the device.
+- **Saved places:** name a spot when saving it. Each saved place keeps its own north; setting north updates the place you are at. Choose or delete places on the setup screen. Saved only on this device.
+- **Recenter watch** (`js/recenter.js`): when the Quest recenters the view, the hand display says so for 20 seconds. If the Quest says how far it turned, north is turned back to match and you are asked to check it; otherwise you are asked to set north again.
+- **First run:** entering AR with no north set opens north setup (built in Milestone 0).
+- **Done when:** a first-time user can go from opening the address to calibrated live traffic by typing only an airport code or using "Use my location", and a recenter during use is noticed.
 
 ---
 

@@ -65,9 +65,12 @@ Open `js/config.js`. It has how close the laser snaps, how far away the info pan
 | `js/planes-mock.js` | Mock planes for testing (add `?mock` to the address) |
 | `js/planes-live.js` | The real plane source, through the plane proxy |
 | `js/location.js` | The "Where are you?" screen and the compass |
+| `js/place-search.js` | Airport search and saved places (each with its own north) |
+| `js/airports-data.js` | Public airports for the search, from OurAirports (public domain) |
+| `js/recenter.js` | Notices when the Quest recenters your view, so north can be checked |
 | `js/sky-math.js` | Turns a real plane's latitude, longitude and height into a spot in our sky |
 | `worker/plane-proxy.js` | The small server that fetches real planes (see `worker/README.md`) |
-| `js/game.js` | Puts planes in the sky, moves them and gives each one a ring |
+| `js/game.js` | Puts planes in the sky, moves them and gives each one a glyph and label |
 | `js/pointer.js` | The controller lasers and the screen pointer: snapping to planes and picking them |
 | `js/info-panel.js` | The info panel for the plane you picked |
 | `js/plane-drawing.js` | Our own side-view drawing of each plane type, used on the info panel |
